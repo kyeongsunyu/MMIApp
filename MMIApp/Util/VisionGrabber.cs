@@ -268,7 +268,16 @@ namespace MMI
                 // The configured height when the buffer holds that many lines:
                 // the delivered height can vary a little on TDI streams, and a
                 // height changing every frame makes the view flicker and re-fit.
-                if (nPitch > 0 && CameraHeight > 0 && nFilled >= nPitch * CameraHeight) nHeight = CameraHeight;
+                //
+                // Against the buffer in use, not against the camera's Height.
+                // This used to read CameraHeight, which is 100 on this machine,
+                // so a scan buffer holding 24,673 lines satisfied
+                // "nFilled >= nPitch * 100" on its first hundred lines and had
+                // its height rewritten to 100. StoreFrame then copied a hundred
+                // lines and threw the rest away - every scan came back 100 lines
+                // tall, whatever the recipe asked for.
+                long nExpect = ExpectedBufferLines;
+                if (nPitch > 0 && nExpect > 0 && nFilled >= nPitch * nExpect) nHeight = nExpect;
                 if (nHeight == 0 && nPitch > 0) nHeight = nFilled / nPitch;
 
                 string strFormat = string.IsNullOrEmpty(info.PixelFormat) ? "?" : info.PixelFormat;
@@ -470,6 +479,19 @@ namespace MMI
 
         public bool IsScanBuffer { get; private set; }
 
+        // How many lines the CURRENT buffer was allocated for.
+        //
+        // Not the camera's Height. A scan sets the stream's BufferHeight to the
+        // scan's line count, which is deliberately far taller than the camera's
+        // own Height, and the delivered height has to be read against the buffer
+        // that is actually in use.
+        private long nScanBufferLines;
+
+        private long ExpectedBufferLines
+        {
+            get { return (IsScanBuffer && nScanBufferLines > 0) ? nScanBufferLines : CameraHeight; }
+        }
+
         // Grabber (Device module) features for the trigger wiring, as
         // "Feature=Value" pairs applied in order. The value each one had first
         // is remembered for RestoreDeviceFeatures. The camera is not written.
@@ -519,6 +541,7 @@ namespace MMI
                 if (nOriginalBufferHeight < 0) nOriginalBufferHeight = grabber.Stream.Get<long>("BufferHeight");
                 grabber.Stream.Set<long>("BufferHeight", nLines);
                 grabber.ReallocBuffers(2, 0);
+                nScanBufferLines = nLines;
                 IsScanBuffer = true;
                 return true;
             }
@@ -544,6 +567,7 @@ namespace MMI
                 SetError(ex.Message);
             }
             IsScanBuffer = false;
+            nScanBufferLines = 0;
             ReadGeometry();
         }
 
