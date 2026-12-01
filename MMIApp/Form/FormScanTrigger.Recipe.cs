@@ -663,6 +663,15 @@ namespace MMI
             bScanTriggerWatch = true;
         }
 
+        // The cycle states, as SEQ reports them in nState: 1..6 are the scan
+        // itself, 10..12 the return and the wait for VISION. 0 is IDLE, 7 DONE,
+        // 8 ABORTED, 9 the output self test - none of those is a scan that this
+        // START set going.
+        private static bool ScanTriggerStateIsRunning(int nState)
+        {
+            return (nState >= 1 && nState <= 6) || (nState >= 10 && nState <= 12);
+        }
+
         // START lives on the VISION screen now, so this reports what happened
         // instead of only painting this screen's result cell: the operator who
         // pressed it is looking at the camera image, not at this panel.
@@ -709,10 +718,38 @@ namespace MMI
                 bSent = MmiGV.pShMem.SetScanTriggerStart();
             }
 
+            // An unanswered START is not the same as a START that never
+            // arrived. SetScanTriggerStart only reports that no reply came
+            // back inside the DLL's 500 ms window, and SEQ answers a command
+            // only after its handler returns. Treating that as "not sent" and
+            // cancelling cost us a scan that was already moving: the stage
+            // ran the block while VISION had been un-armed and the grabber
+            // stopped, so the operator got no image and the word NO LINK.
+            //
+            // So ask SEQ what state it is in before concluding anything. A
+            // cycle state means the START landed, whatever the reply did.
             if (!bSent)
             {
+                int nSeen = -1;
+                for (int k = 0; k < ScanTriggerTries && nSeen < 0; k++)
+                {
+                    if (MmiGV.pShMem.GetScanTriggerDisplay())
+                        nSeen = MmiGV.pShMem.RScanTriggerDisplay.nState;
+                }
+
+                if (ScanTriggerStateIsRunning(nSeen))
+                {
+                    bScanTriggerWatch = true;
+                    strResult = "START";
+                    lblScanTrigResult.Text = strResult;
+                    SetScanStartReady(false);
+                    return true;
+                }
+
                 if (frmMain != null && frmMain.frmVision != null) frmMain.frmVision.CancelScan();
-                strResult = "NO LINK";
+                // nSeen < 0 is a link that answers nothing at all; a state SEQ
+                // did report means the link is up and the START was lost.
+                strResult = (nSeen < 0) ? "NO LINK" : "NO ANSWER";
                 lblScanTrigResult.Text = strResult;
                 return false;
             }
