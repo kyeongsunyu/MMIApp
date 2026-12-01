@@ -260,8 +260,8 @@ namespace MMI
 
             // What the camera did with the frame length. A scan that comes back
             // short is only diagnosable if this is on the screen next to it.
-            if (grabber.ScanHeightNote.Length > 0)
-                strScanResult += " (" + grabber.ScanHeightNote + ")";
+            if (grabber.ScanSetupNote.Length > 0)
+                strScanResult += " (" + grabber.ScanSetupNote + ")";
             nTickStart = Environment.TickCount;
             bWaitingFirstFrame = false;     // a scan's first lines come after the move
             imgView.Live = true;

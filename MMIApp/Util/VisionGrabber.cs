@@ -556,19 +556,101 @@ namespace MMI
         // from a Height it could not read, and if that guess is wrong the scan
         // comes back short with nothing accounting for it - which is exactly
         // the 512 line frame we spent days on. So it is reported, not assumed.
-        public string ScanHeightNote { get; private set; }
+        public string ScanSetupNote { get; private set; }
+
+        private void AddNote(string strWhat)
+        {
+            if (ScanSetupNote.Length > 0) ScanSetupNote += ", ";
+            ScanSetupNote += strWhat;
+        }
+
+        // ScanLength and BufferHeight live on different Coaxlink modules
+        // depending on the firmware, so a feature is looked for on both rather
+        // than assumed onto one.
+        private bool TryGetLong(string strModule, string strName, out long nValue)
+        {
+            nValue = 0;
+            try
+            {
+                nValue = (strModule == "stream") ? grabber.Stream.Get<long>(strName)
+                                                 : grabber.Device.Get<long>(strName);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        private bool TrySetLong(string strModule, string strName, long nValue, out string strWhy)
+        {
+            strWhy = "";
+            try
+            {
+                if (strModule == "stream") grabber.Stream.Set<long>(strName, nValue);
+                else                       grabber.Device.Set<long>(strName, nValue);
+                return true;
+            }
+            catch (Exception ex) { strWhy = ex.Message; return false; }
+        }
+
+        // The grabber's line scan controller closes a scan after ScanLength
+        // lines, whatever BufferHeight holds. It sat at 512 while BufferHeight
+        // was the scan's 24,673, so every scan came back as a 512 line strip
+        // and the camera took the blame for days. ScanLength is the recipe's
+        // line count for the same reason BufferHeight is.
+        private long nOriginalScanLength = -1;
+        private string strScanLengthModule = "";
+
+        private bool SetScanLength(int nLines, out string strError)
+        {
+            strError = "";
+
+            string strModule;
+            long nWas;
+            if (TryGetLong("stream", "ScanLength", out nWas)) strModule = "stream";
+            else if (TryGetLong("device", "ScanLength", out nWas)) strModule = "device";
+            else { AddNote("grabber has no ScanLength"); return true; }
+
+            if (nWas == nLines) return true;
+
+            string strWhy;
+            if (!TrySetLong(strModule, "ScanLength", nLines, out strWhy))
+            {
+                strError = CLanguage.Format("The grabber refused ScanLength = {0:N0}; it is still {1:N0}, so every scan would end after {1:N0} lines.",
+                                            nLines, nWas) + "\n" + strWhy;
+                return false;
+            }
+
+            if (nOriginalScanLength < 0) { nOriginalScanLength = nWas; strScanLengthModule = strModule; }
+
+            long nNow;
+            if (TryGetLong(strModule, "ScanLength", out nNow) && nNow != nLines)
+            {
+                strError = CLanguage.Format("The grabber took ScanLength = {0:N0} instead of {1:N0}, so every scan would end after {0:N0} lines.",
+                                            nNow, nLines);
+                return false;
+            }
+
+            AddNote(CLanguage.Format("ScanLength {0:N0} -> {1:N0}", nWas, nLines));
+            return true;
+        }
+
+        private void RestoreScanLength()
+        {
+            if (nOriginalScanLength < 0) return;
+            string strWhy;
+            TrySetLong(strScanLengthModule, "ScanLength", nOriginalScanLength, out strWhy);
+            nOriginalScanLength = -1;
+            strScanLengthModule = "";
+        }
 
         private bool SetCameraScanHeight(int nLines, out string strError)
         {
             strError = "";
-            ScanHeightNote = "";
 
             long nWas;
             try { nWas = grabber.Remote.Get<long>("Height"); }
             catch (Exception ex)
             {
-                ScanHeightNote = CLanguage.Format("camera Height could not be read ({0}); frame length left to the camera",
-                                                  ex.Message);
+                AddNote(CLanguage.Format("camera Height could not be read ({0})", ex.Message));
                 return true;
             }
 
@@ -593,8 +675,7 @@ namespace MMI
             try { nNow = grabber.Remote.Get<long>("Height"); }
             catch (Exception ex)
             {
-                ScanHeightNote = CLanguage.Format("camera Height written {0:N0} but could not be read back ({1})",
-                                                  nLines, ex.Message);
+                AddNote(CLanguage.Format("camera Height written {0:N0} but not read back ({1})", nLines, ex.Message));
                 return true;
             }
 
@@ -605,7 +686,7 @@ namespace MMI
                 return false;
             }
 
-            ScanHeightNote = CLanguage.Format("camera Height {0:N0} -> {1:N0}", nWas, nLines);
+            AddNote(CLanguage.Format("camera Height {0:N0} -> {1:N0}", nWas, nLines));
             return true;
         }
 
@@ -624,9 +705,12 @@ namespace MMI
             strError = "";
             if (grabber == null || bGrabbing) { strError = "grabber busy or closed"; return false; }
 
-            // The camera first, while nothing is allocated yet: a camera that
-            // refuses the frame length leaves the buffers untouched.
+            ScanSetupNote = "";
+
+            // Everything that decides how long a scan is, before anything is
+            // allocated: a refusal then leaves the buffers untouched.
             if (!SetCameraScanHeight(nLines, out strError)) return false;
+            if (!SetScanLength(nLines, out strError)) { RestoreCameraHeight(); return false; }
 
             try
             {
@@ -639,6 +723,7 @@ namespace MMI
             }
             catch (Exception ex)
             {
+                RestoreScanLength();
                 RestoreCameraHeight();
                 strError = "BufferHeight " + nLines + ": " + ex.Message;
                 return false;
@@ -650,10 +735,11 @@ namespace MMI
         public void RestoreBuffer()
         {
             if (grabber == null || bGrabbing) return;
-            if (!IsScanBuffer && nOriginalCameraHeight < 0) return;
+            if (!IsScanBuffer && nOriginalCameraHeight < 0 && nOriginalScanLength < 0) return;
 
-            // The camera too, so leaving the scan link does not leave the
-            // camera set up for a scan that is over.
+            // The scan length and the camera too, so leaving the scan link does
+            // not leave either set up for a scan that is over.
+            RestoreScanLength();
             RestoreCameraHeight();
 
             if (IsScanBuffer)
