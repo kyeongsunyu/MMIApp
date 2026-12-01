@@ -9,12 +9,17 @@ namespace MMI
     // The eGrabber (Coaxlink, CoaXPress) acquisition behind Auto > VISION,
     // ported from GrabDemo's CEGrabberController.
     //
-    // The camera is used as it is configured: nothing here writes a feature of
-    // the camera (the remote device). GrabDemo forced OperationMode = Area and
-    // ExposureTime = 5000 on open, wrote Width / Height / OffsetX / OffsetY from
-    // its buffer dialog and set the stream's BufferHeight to the camera height;
-    // none of that is ported. What remains is grabber side only: the buffer
-    // ring (ReallocBuffers) and starting and stopping the acquisition.
+    // The camera is used as it is configured, with one exception named below.
+    // GrabDemo forced OperationMode = Area and ExposureTime = 5000 on open,
+    // wrote Width / Height / OffsetX / OffsetY from its buffer dialog and set
+    // the stream's BufferHeight to the camera height; none of that is ported.
+    // What remains is grabber side: the buffer ring (ReallocBuffers) and
+    // starting and stopping the acquisition.
+    //
+    // The exception is the camera's Height while a scan is set up - see
+    // SetCameraScanHeight. The frame length of a scan is the recipe's, not a
+    // camera setting, and leaving it to be typed in by hand before every scan
+    // is how a 24,673 line scan came back as a 512 line strip.
     //
     // This is the only class that names the Euresys types, so a PC without the
     // eGrabber runtime fails in Open (FileNotFoundException), which FormVision
@@ -529,6 +534,65 @@ namespace MMI
             deviceOriginals.Clear();
         }
 
+        // The one camera feature this class writes.
+        //
+        // The camera decides when a frame ends. With its Height left at 512 it
+        // closed every frame after 512 lines however many triggers arrived, so
+        // a 24,673 line scan came back as a 512 line strip and nothing on the
+        // screen said why. Height is the recipe's number, different for every
+        // block, so it cannot be a setting somebody remembers to change.
+        //
+        // A camera that does not define the frame length at all - the grabber's
+        // BufferHeight does - has no Height to read, and that is not an error:
+        // the scan goes ahead. A Height that is there but will not take the
+        // value is an error, because then every frame of the scan is short.
+        private long nOriginalCameraHeight = -1;
+
+        private bool SetCameraScanHeight(int nLines, out string strError)
+        {
+            strError = "";
+
+            long nWas;
+            try { nWas = grabber.Remote.Get<long>("Height"); }
+            catch (Exception) { return true; }   // the camera does not set the frame length
+
+            if (nWas == nLines) return true;
+
+            try
+            {
+                grabber.Remote.Set<long>("Height", nLines);
+            }
+            catch (Exception ex)
+            {
+                strError = CLanguage.Format("The camera refused Height = {0:N0}; it is still {1:N0}, so every frame would end after {1:N0} lines.",
+                                            nLines, nWas) + "\n" + ex.Message;
+                return false;
+            }
+
+            if (nOriginalCameraHeight < 0) nOriginalCameraHeight = nWas;
+
+            // Written is not taken: a camera clamps Height to what its current
+            // mode allows and says nothing. Read it back.
+            long nNow;
+            try { nNow = grabber.Remote.Get<long>("Height"); }
+            catch (Exception) { return true; }
+
+            if (nNow != nLines)
+            {
+                strError = CLanguage.Format("The camera took Height = {0:N0} instead of {1:N0}, so every frame would end after {0:N0} lines.",
+                                            nNow, nLines);
+                return false;
+            }
+            return true;
+        }
+
+        private void RestoreCameraHeight()
+        {
+            if (nOriginalCameraHeight < 0) return;
+            try { grabber.Remote.Set<long>("Height", nOriginalCameraHeight); } catch (Exception) { }
+            nOriginalCameraHeight = -1;
+        }
+
         // One buffer = one scan: the stream's BufferHeight set to the scan's
         // line count, two buffers. Line scan firmware only; area scan firmware
         // has no BufferHeight.
@@ -536,6 +600,11 @@ namespace MMI
         {
             strError = "";
             if (grabber == null || bGrabbing) { strError = "grabber busy or closed"; return false; }
+
+            // The camera first, while nothing is allocated yet: a camera that
+            // refuses the frame length leaves the buffers untouched.
+            if (!SetCameraScanHeight(nLines, out strError)) return false;
+
             try
             {
                 if (nOriginalBufferHeight < 0) nOriginalBufferHeight = grabber.Stream.Get<long>("BufferHeight");
@@ -547,6 +616,7 @@ namespace MMI
             }
             catch (Exception ex)
             {
+                RestoreCameraHeight();
                 strError = "BufferHeight " + nLines + ": " + ex.Message;
                 return false;
             }
@@ -556,18 +626,27 @@ namespace MMI
         // BufferHeight and BufferCount buffers.
         public void RestoreBuffer()
         {
-            if (grabber == null || bGrabbing || !IsScanBuffer) return;
-            try
+            if (grabber == null || bGrabbing) return;
+            if (!IsScanBuffer && nOriginalCameraHeight < 0) return;
+
+            // The camera too, so leaving the scan link does not leave the
+            // camera set up for a scan that is over.
+            RestoreCameraHeight();
+
+            if (IsScanBuffer)
             {
-                if (nOriginalBufferHeight >= 0) grabber.Stream.Set<long>("BufferHeight", nOriginalBufferHeight);
-                grabber.ReallocBuffers((ulong)BufferCount, 0);
+                try
+                {
+                    if (nOriginalBufferHeight >= 0) grabber.Stream.Set<long>("BufferHeight", nOriginalBufferHeight);
+                    grabber.ReallocBuffers((ulong)BufferCount, 0);
+                }
+                catch (Exception ex)
+                {
+                    SetError(ex.Message);
+                }
+                IsScanBuffer = false;
+                nScanBufferLines = 0;
             }
-            catch (Exception ex)
-            {
-                SetError(ex.Message);
-            }
-            IsScanBuffer = false;
-            nScanBufferLines = 0;
             ReadGeometry();
         }
 

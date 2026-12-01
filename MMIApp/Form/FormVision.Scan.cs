@@ -233,7 +233,7 @@ namespace MMI
             string strBuf;
             if (!grabber.SetScanBuffer(nLines, out strBuf))
             {
-                strError = CLanguage.Text("The grabber could not be set up for the scan.") + "\n" + strBuf;
+                strError = CLanguage.Text("The scan could not be set up.") + "\n" + strBuf;
                 return false;
             }
             if (!grabber.Start(1))
