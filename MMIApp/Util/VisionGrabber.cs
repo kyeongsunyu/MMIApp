@@ -548,13 +548,29 @@ namespace MMI
         // value is an error, because then every frame of the scan is short.
         private long nOriginalCameraHeight = -1;
 
+        // What the last SetCameraScanHeight did, in one line, for the scan
+        // status. Empty when the camera took the frame length as asked.
+        //
+        // The paths that carry on are the ones worth saying out loud. "The
+        // camera does not define the frame length" is a guess this class makes
+        // from a Height it could not read, and if that guess is wrong the scan
+        // comes back short with nothing accounting for it - which is exactly
+        // the 512 line frame we spent days on. So it is reported, not assumed.
+        public string ScanHeightNote { get; private set; }
+
         private bool SetCameraScanHeight(int nLines, out string strError)
         {
             strError = "";
+            ScanHeightNote = "";
 
             long nWas;
             try { nWas = grabber.Remote.Get<long>("Height"); }
-            catch (Exception) { return true; }   // the camera does not set the frame length
+            catch (Exception ex)
+            {
+                ScanHeightNote = CLanguage.Format("camera Height could not be read ({0}); frame length left to the camera",
+                                                  ex.Message);
+                return true;
+            }
 
             if (nWas == nLines) return true;
 
@@ -575,7 +591,12 @@ namespace MMI
             // mode allows and says nothing. Read it back.
             long nNow;
             try { nNow = grabber.Remote.Get<long>("Height"); }
-            catch (Exception) { return true; }
+            catch (Exception ex)
+            {
+                ScanHeightNote = CLanguage.Format("camera Height written {0:N0} but could not be read back ({1})",
+                                                  nLines, ex.Message);
+                return true;
+            }
 
             if (nNow != nLines)
             {
@@ -583,6 +604,8 @@ namespace MMI
                                             nNow, nLines);
                 return false;
             }
+
+            ScanHeightNote = CLanguage.Format("camera Height {0:N0} -> {1:N0}", nWas, nLines);
             return true;
         }
 

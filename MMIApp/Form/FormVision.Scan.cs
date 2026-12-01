@@ -257,6 +257,11 @@ namespace MMI
             nScanReceivedLines = 0;
             bScanWarn = false;
             strScanResult = CLanguage.Format("Scan: waiting for {0:N0} lines", nLines);
+
+            // What the camera did with the frame length. A scan that comes back
+            // short is only diagnosable if this is on the screen next to it.
+            if (grabber.ScanHeightNote.Length > 0)
+                strScanResult += " (" + grabber.ScanHeightNote + ")";
             nTickStart = Environment.TickCount;
             bWaitingFirstFrame = false;     // a scan's first lines come after the move
             imgView.Live = true;
