@@ -60,6 +60,11 @@
             this.lblScanTrigResult = new System.Windows.Forms.Label();
             this.btnScanTrigSet = new MMI.HmiButton();
             this.btnScanTrigTest = new MMI.HmiButton();
+            this.lblcapScanTrigVision = new System.Windows.Forms.Label();
+            this.rdoScanTrigVisionUse = new System.Windows.Forms.RadioButton();
+            this.rdoScanTrigVisionSkip = new System.Windows.Forms.RadioButton();
+            this.lblcapScanTrigCycles = new System.Windows.Forms.Label();
+            this.txtScanTrigCycles = new System.Windows.Forms.TextBox();
             this.pnlGeometry = new MMI.HmiCard();
             this.pnlGeometryView = new System.Windows.Forms.Panel();
             this.pnlCounter = new MMI.HmiCard();
@@ -171,6 +176,11 @@
             // pnlScanTrigger
             // 
             this.pnlScanTrigger.Controls.Add(this.btnScanTrigTest);
+            this.pnlScanTrigger.Controls.Add(this.txtScanTrigCycles);
+            this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigCycles);
+            this.pnlScanTrigger.Controls.Add(this.rdoScanTrigVisionSkip);
+            this.pnlScanTrigger.Controls.Add(this.rdoScanTrigVisionUse);
+            this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigVision);
             this.pnlScanTrigger.Controls.Add(this.btnScanTrigSet);
             this.pnlScanTrigger.Controls.Add(this.lblScanTrigResult);
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigR5);
@@ -501,7 +511,7 @@
             // lblScanTrigState
             // 
             this.lblScanTrigState.Location = new System.Drawing.Point(190, 446);
-            this.lblScanTrigState.Size = new System.Drawing.Size(150, 28);
+            this.lblScanTrigState.Size = new System.Drawing.Size(160, 28);
             this.lblScanTrigState.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.lblScanTrigState.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
             this.lblScanTrigState.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(27)))), ((int)(((byte)(29)))), ((int)(((byte)(33)))));
@@ -551,6 +561,63 @@
             this.btnScanTrigTest.Text = "OUTPUT TEST";
             this.btnScanTrigTest.Name = "btnScanTrigTest";
             this.btnScanTrigTest.Click += new System.EventHandler(this.btnScanTrigTest_Click);
+            // 
+            // lblcapScanTrigVision
+            // 
+            this.lblcapScanTrigVision.Location = new System.Drawing.Point(356, 182);
+            this.lblcapScanTrigVision.Size = new System.Drawing.Size(170, 22);
+            this.lblcapScanTrigVision.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.lblcapScanTrigVision.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(154)))), ((int)(((byte)(160)))), ((int)(((byte)(166)))));
+            this.lblcapScanTrigVision.BackColor = System.Drawing.Color.Transparent;
+            this.lblcapScanTrigVision.Text = "VISION";
+            this.lblcapScanTrigVision.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lblcapScanTrigVision.Name = "lblcapScanTrigVision";
+            // 
+            // rdoScanTrigVisionUse
+            // 
+            this.rdoScanTrigVisionUse.Location = new System.Drawing.Point(356, 206);
+            this.rdoScanTrigVisionUse.Size = new System.Drawing.Size(82, 26);
+            this.rdoScanTrigVisionUse.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.rdoScanTrigVisionUse.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
+            this.rdoScanTrigVisionUse.Checked = true;
+            this.rdoScanTrigVisionUse.TabStop = true;
+            this.rdoScanTrigVisionUse.Text = "USE";
+            this.rdoScanTrigVisionUse.Name = "rdoScanTrigVisionUse";
+            this.rdoScanTrigVisionUse.CheckedChanged += new System.EventHandler(this.ScanTriggerVisionMode_CheckedChanged);
+            // 
+            // rdoScanTrigVisionSkip
+            // 
+            this.rdoScanTrigVisionSkip.Location = new System.Drawing.Point(444, 206);
+            this.rdoScanTrigVisionSkip.Size = new System.Drawing.Size(82, 26);
+            this.rdoScanTrigVisionSkip.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.rdoScanTrigVisionSkip.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
+            this.rdoScanTrigVisionSkip.Text = "SKIP";
+            this.rdoScanTrigVisionSkip.Name = "rdoScanTrigVisionSkip";
+            this.rdoScanTrigVisionSkip.CheckedChanged += new System.EventHandler(this.ScanTriggerVisionMode_CheckedChanged);
+            // 
+            // lblcapScanTrigCycles
+            // 
+            this.lblcapScanTrigCycles.Location = new System.Drawing.Point(356, 240);
+            this.lblcapScanTrigCycles.Size = new System.Drawing.Size(170, 22);
+            this.lblcapScanTrigCycles.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.lblcapScanTrigCycles.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(154)))), ((int)(((byte)(160)))), ((int)(((byte)(166)))));
+            this.lblcapScanTrigCycles.BackColor = System.Drawing.Color.Transparent;
+            this.lblcapScanTrigCycles.Text = "Round trips";
+            this.lblcapScanTrigCycles.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lblcapScanTrigCycles.Name = "lblcapScanTrigCycles";
+            // 
+            // txtScanTrigCycles
+            // 
+            this.txtScanTrigCycles.Location = new System.Drawing.Point(356, 264);
+            this.txtScanTrigCycles.Size = new System.Drawing.Size(170, 28);
+            this.txtScanTrigCycles.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.txtScanTrigCycles.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(27)))), ((int)(((byte)(29)))), ((int)(((byte)(33)))));
+            this.txtScanTrigCycles.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
+            this.txtScanTrigCycles.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.txtScanTrigCycles.Text = "1";
+            this.txtScanTrigCycles.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
+            this.txtScanTrigCycles.Name = "txtScanTrigCycles";
+            this.txtScanTrigCycles.TextChanged += new System.EventHandler(this.ScanTriggerInput_TextChanged);
             // 
             // pnlGeometry
             // 
@@ -1711,6 +1778,11 @@
         private System.Windows.Forms.Label lblScanTrigResult;
         private MMI.HmiButton btnScanTrigSet;
         private MMI.HmiButton btnScanTrigTest;
+        private System.Windows.Forms.Label lblcapScanTrigVision;
+        private System.Windows.Forms.RadioButton rdoScanTrigVisionUse;
+        private System.Windows.Forms.RadioButton rdoScanTrigVisionSkip;
+        private System.Windows.Forms.Label lblcapScanTrigCycles;
+        private System.Windows.Forms.TextBox txtScanTrigCycles;
         private MMI.HmiCard pnlGeometry;
         private System.Windows.Forms.Panel pnlGeometryView;
         private MMI.HmiCard pnlCounter;

@@ -48,6 +48,11 @@ namespace MMI
         // A scan the operator ran with VISION offline (TRIGGER asked); only
         // for the status line.
         private bool bOfflineScan;
+
+        // The recipe said VISION SKIP, so this run is the stage alone.
+        // Nothing was armed, so the end of it has nothing to report but
+        // whether the stage finished its round trips.
+        private bool bMotorOnlyScan;
         // SEQ has been told not to wait (it may still hold a use from before
         // an MMI restart, or from before VISION went offline).
         private bool bSeqUseOffSent;
@@ -249,6 +254,7 @@ namespace MMI
             }
 
             bSeqTookLink = true;
+            bMotorOnlyScan = false;
             bScanArmed = true;
             bScanGotFrame = false;
             bScanSeqDone = false;
@@ -289,7 +295,8 @@ namespace MMI
         // TRIGGER: the START was not sent, or SEQ refused it.
         public void CancelScan()
         {
-            bOfflineScan = false;
+            bOfflineScan   = false;
+            bMotorOnlyScan = false;
             if (!bScanArmed) return;
             bScanArmed = false;
             if (grabber != null) grabber.Stop();
@@ -300,10 +307,34 @@ namespace MMI
             ShowStatus();
         }
 
+        // TRIGGER, the recipe says VISION SKIP. The stage runs on its own:
+        // the grabber is not armed and SEQ is not told to wait for it, so this
+        // only says on the status what the run is.
+        public void ScanMotorOnly()
+        {
+            bOfflineScan   = false;
+            bMotorOnlyScan = true;
+            bScanArmed     = false;
+            bScanGotFrame  = false;
+            strScanResult  = CLanguage.Text("Scan: motor only (VISION SKIP)");
+            bScanWarn      = false;
+            UpdateButtons();
+            ShowStatus();
+        }
+
         // TRIGGER, from SEQ's event: the cycle ended (7 DONE, 8 ABORTED).
         public void ScanFinished(int nState, int nTriggerCount)
         {
             if (InvokeRequired) { BeginInvoke((Action)(() => ScanFinished(nState, nTriggerCount))); return; }
+            if (bMotorOnlyScan)
+            {
+                strScanResult = CLanguage.Format("Scan: motor only, {0}",
+                                                 nState == 7 ? "DONE" : "ABORTED");
+                bMotorOnlyScan = false;
+                bScanWarn = (nState != 7);
+                ShowStatus();
+                return;
+            }
             if (bOfflineScan)
             {
                 strScanResult = CLanguage.Format("Scan without VISION: {0}, triggers {1}",

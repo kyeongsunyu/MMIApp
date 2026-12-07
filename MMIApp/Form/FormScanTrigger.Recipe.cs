@@ -74,6 +74,37 @@ namespace MMI
             ScanTriggerInput_TextChanged(sender, e);
         }
 
+        // VISION USE / SKIP.
+        //
+        // USE  : the grabber is armed before the move and SEQ waits at the start
+        //        position until VISION says it is ready, so no lines are lost.
+        // SKIP : the stage runs on its own. VISION is not armed and SEQ does not
+        //        wait for it, which is how the motion is checked by itself.
+        //        The trigger output still runs, so a scope still sees it.
+        private const uint ScanTriggerVisionUse  = 0;
+        private const uint ScanTriggerVisionSkip = 1;
+
+        private uint ScanTriggerVisionMode()
+        {
+            return rdoScanTrigVisionSkip.Checked ? ScanTriggerVisionSkip
+                                                 : ScanTriggerVisionUse;
+        }
+
+        private bool ScanTriggerVisionIsSkip()
+        {
+            return ScanTriggerVisionMode() == ScanTriggerVisionSkip;
+        }
+
+        private void ScanTriggerVisionMode_CheckedChanged(object sender, EventArgs e)
+        {
+            ScanTriggerInput_TextChanged(sender, e);
+        }
+
+        // How many round trips the stage runs. One round trip is forward
+        // through the trigger block and back to the start position.
+        private const uint ScanTriggerCyclesMin = 1;
+        private const uint ScanTriggerCyclesMax = 999;
+
         // The scan geometry lives in the motor index table: 50 and above are
         // MOTOR_COMMON rows, so they belong to the machine rather than to one
         // device, and the motor screen names and edits the same four. SET writes
@@ -174,10 +205,12 @@ namespace MMI
         // adPosMM comes back in index order - 50, 51, 52, 53 - which is also the
         // order the stage passes them in.
         private bool TryReadScanTriggerRecipe(out double[] adPosMM, out double dPitch,
-                                              out double dSpeed, out double dPulseUs)
+                                              out double dSpeed, out double dPulseUs,
+                                              out uint uCycles)
         {
             adPosMM = null;
             dPitch = dSpeed = dPulseUs = 0.0;
+            uCycles = ScanTriggerCyclesMin;
 
             double[] adPos = new double[ScanTriggerIdxCount];
             if (!double.TryParse(txtScanTrigMotionStart.Text, out adPos[0])) return false;
@@ -188,6 +221,10 @@ namespace MMI
             if (!double.TryParse(txtScanTrigPitch.Text, out dPitch))   return false;
             if (!double.TryParse(txtScanTrigSpeed.Text, out dSpeed))   return false;
             if (!double.TryParse(txtScanTrigPulse.Text, out dPulseUs)) return false;
+
+            if (!uint.TryParse(txtScanTrigCycles.Text, out uCycles)) return false;
+            if (uCycles < ScanTriggerCyclesMin) return false;
+            if (uCycles > ScanTriggerCyclesMax) return false;
 
             adPosMM = adPos;
             return true;
@@ -316,13 +353,15 @@ namespace MMI
         // whatever the camera datasheet asks for. The shared memory recipe is mm
         // and mm/s throughout, with the pulse width left in us.
         private bool SendScanTriggerRecipe(double dPitchUm, double dSpeed,
-                                           double dPulseUs)
+                                           double dPulseUs, uint uCycles)
         {
             MmiGV.pShMem.WScanTriggerRecipe.uAxisNo       = ScanTriggerAxis;
             MmiGV.pShMem.WScanTriggerRecipe.dPitch        = dPitchUm / 1000.0;
             MmiGV.pShMem.WScanTriggerRecipe.dSpeed        = dSpeed;
             MmiGV.pShMem.WScanTriggerRecipe.dPulseWidthUS = dPulseUs;
             MmiGV.pShMem.WScanTriggerRecipe.uTriggerMode  = ScanTriggerMode();
+            MmiGV.pShMem.WScanTriggerRecipe.uVisionMode   = ScanTriggerVisionMode();
+            MmiGV.pShMem.WScanTriggerRecipe.uCycles       = uCycles;
 
             // Reserved in the struct and unused until an approach profile exists.
             MmiGV.pShMem.WScanTriggerRecipe.dAccel     = 0.0;
@@ -351,8 +390,23 @@ namespace MMI
                 case 12: return "IDX 50-53";
                 case 13: return "LINE RATE";
                 case 14: return "AXIS MOVING";
+                case 15: return "CYCLES";
                 default: return nCode.ToString();
             }
+        }
+
+        // The state with the round trip beside it, for a repeat run. "RUN" on
+        // its own says nothing about how far through ten passes the stage is.
+        // One round trip is the usual case and needs no counter.
+        private static string ScanTriggerStateText(int nState, int nCycle, int nCycleCount)
+        {
+            string strState = ScanTriggerStateText(nState);
+
+            if (nCycleCount > 1 && nCycle > 0)
+            {
+                strState += " " + nCycle.ToString() + "/" + nCycleCount.ToString();
+            }
+            return strState;
         }
 
         private static string ScanTriggerStateText(int nState)
@@ -401,7 +455,7 @@ namespace MMI
             // thousands and reads better with the exponent taken out.
             lblScanTrigRate.Text = (d.dLineRate / 1000.0).ToString("F3");
             lblScanTrigTime.Text = d.dScanTime.ToString("F2");
-            lblScanTrigState.Text = ScanTriggerStateText(d.nState);
+            lblScanTrigState.Text = ScanTriggerStateText(d.nState, d.nCycle, d.nCycleCount);
 
             // The four positions are deliberately not painted from d. SET wrote
             // them into the table that d was read out of, so they already agree,
@@ -480,10 +534,12 @@ namespace MMI
         {
             double[] adPos;
             double dPitchUm, dSpeed, dPulseUs;
+            uint uCycles;
 
             // A box that will not parse is somebody typing, not a mismatch
             // worth shouting about - SET refuses it with BAD NUMBER anyway.
-            if (!TryReadScanTriggerRecipe(out adPos, out dPitchUm, out dSpeed, out dPulseUs))
+            if (!TryReadScanTriggerRecipe(out adPos, out dPitchUm, out dSpeed, out dPulseUs,
+                                          out uCycles))
             {
                 return true;
             }
@@ -495,7 +551,9 @@ namespace MMI
             return Math.Abs(d.dRecipePitch * 1000.0 - dPitchUm) < 0.0005
                 && Math.Abs(d.dRecipeSpeed - dSpeed)            < 0.005
                 && Math.Abs(d.dRecipePulseUS - dPulseUs)        < 0.005
-                && d.nTriggerMode == (int)ScanTriggerMode();
+                && d.nTriggerMode == (int)ScanTriggerMode()
+                && d.nVisionMode  == (int)ScanTriggerVisionMode()
+                && d.nCycleCount  == (int)uCycles;
         }
 
         // Called by the comm thread after several reads in a row have failed.
@@ -540,11 +598,13 @@ namespace MMI
         {
             double[] adPos;
             double dPitch, dSpeed, dPulseUs;
+            uint uCycles;
 
             bScanTriggerWatch = false;
             SetScanStartReady(false);
 
-            if (!TryReadScanTriggerRecipe(out adPos, out dPitch, out dSpeed, out dPulseUs))
+            if (!TryReadScanTriggerRecipe(out adPos, out dPitch, out dSpeed, out dPulseUs,
+                                          out uCycles))
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "BAD NUMBER";
@@ -619,7 +679,7 @@ namespace MMI
 
             for (int k = 0; k < ScanTriggerTries && !bHeld; k++)
             {
-                if (!SendScanTriggerRecipe(dPitch, dSpeed, dPulseUs))
+                if (!SendScanTriggerRecipe(dPitch, dSpeed, dPulseUs, uCycles))
                 {
                     continue;
                 }
@@ -656,6 +716,7 @@ namespace MMI
             // being measured against, so say so.
             if (nCode == 11) ShowScanTriggerPulseWidthRefusal(dPulseUs);
             if (nCode == 5)  ShowScanTriggerPitchRefusal(dPitch);
+            if (nCode == 15) ShowScanTriggerCyclesRefusal();
 
             // SEQ accepted it, so the cycle can be started and the state row is
             // worth following from here on.
@@ -692,7 +753,16 @@ namespace MMI
             // the trigger alone (an oscilloscope check), if asked to. SEQ is
             // not waiting for an offline VISION, so it goes like a link-off scan.
             string strVision;
-            if (frmMain != null && frmMain.frmVision != null && frmMain.frmVision.LinkOnButOffline)
+            if (ScanTriggerVisionIsSkip())
+            {
+                // SKIP: the stage alone. Nothing is armed here, so none of the
+                // refusals below have anything to cancel.
+                if (frmMain != null && frmMain.frmVision != null)
+                {
+                    frmMain.frmVision.ScanMotorOnly();
+                }
+            }
+            else if (frmMain != null && frmMain.frmVision != null && frmMain.frmVision.LinkOnButOffline)
             {
                 if (MessageBox.Show(CLanguage.Text("VISION is offline.\nRun this scan for the trigger only, without VISION?\n(SCAN LINK stays on; the next scan waits for VISION again.)"),
                                     "SCAN TRIGGER", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -791,6 +861,18 @@ namespace MMI
             // and a SEND COMMAND ERROR in its log. SET turns this back on.
             SetScanStartReady(false);
             return true;
+        }
+
+        // Code 15. VISION is armed for one scan, so a repeat run records only
+        // its first pass. SEQ refuses it rather than let the other passes run
+        // looking like scans.
+        private void ShowScanTriggerCyclesRefusal()
+        {
+            MessageBox.Show("왕복 횟수가 2회 이상이면 VISION을 SKIP으로 두어야 합니다.\n\n"
+                          + "VISION은 스캔 1회분만 준비되므로,\n"
+                          + "2회차부터는 아무것도 기록되지 않습니다.\n\n"
+                          + "VISION SKIP을 선택하거나 왕복 횟수를 1로 두십시오.",
+                            "SCAN TRIGGER", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         // The state row will read IDLE and the stage will not have moved, which
