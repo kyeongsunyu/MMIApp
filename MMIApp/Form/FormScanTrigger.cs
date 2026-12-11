@@ -69,26 +69,69 @@ namespace MMI
             InitMotor();
         }
 
-        // The Scan Trigger card is shown on VISION as well, so that a scan can be
-        // set and started beside the image it produces. It is the one card,
-        // moved to whichever of the two screens is on display, not a copy: the
-        // recipe logic, the language and the keyboard stay attached to it.
+        // VISION's SCAN TRIGGER button opens the Scan Trigger card in a pop-up,
+        // so the recipe can be checked and changed without leaving the image,
+        // and the image keeps its full width. It is the one card, moved into
+        // the pop-up and back when it closes, not a copy: the recipe logic, the
+        // language and the keyboard stay attached to it.
         private Point ptScanTriggerPanelHome = Point.Empty;
         private Size szScanTriggerPanelHome = Size.Empty;
+        private bool bScanTriggerDialogOpen = false;
 
-        public void LendScanTriggerPanel(Control newParent, Point location, int nHeight)
+        public void ShowScanTriggerDialog(IWin32Window owner)
         {
+            if (bScanTriggerDialogOpen) return;
+
             if (ptScanTriggerPanelHome == Point.Empty && pnlScanTrigger.Parent == this)
             {
                 ptScanTriggerPanelHome = pnlScanTrigger.Location;
                 szScanTriggerPanelHome = pnlScanTrigger.Size;
             }
-            if (pnlScanTrigger.Parent != newParent)
+
+            const int nMargin = 12;
+            using (Form dlg = new Form())
             {
-                newParent.Controls.Add(pnlScanTrigger);
+                dlg.Text = CLanguage.Text("Scan Trigger");
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MinimizeBox = false;
+                dlg.MaximizeBox = false;
+                dlg.ShowInTaskbar = false;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.AutoScaleMode = AutoScaleMode.None;
+                dlg.BackColor = BackColor;
+                dlg.ForeColor = ForeColor;
+                dlg.Font = Font;
+
+                HmiButton btnClose = new HmiButton();
+                btnClose.Text = CLanguage.Text("CLOSE");
+                btnClose.Size = new Size(180, 52);
+                btnClose.Font = new Font("Malgun Gothic", 11F, FontStyle.Bold);
+                btnClose.TabStop = false;
+                btnClose.Click += (s, e) => dlg.Close();
+
+                dlg.ClientSize = new Size(szScanTriggerPanelHome.Width + nMargin * 2,
+                                          szScanTriggerPanelHome.Height + nMargin * 3 + btnClose.Height);
+                dlg.Controls.Add(pnlScanTrigger);
+                pnlScanTrigger.Location = new Point(nMargin, nMargin);
+                pnlScanTrigger.Size = szScanTriggerPanelHome;
+                btnClose.Location = new Point(dlg.ClientSize.Width - nMargin - btnClose.Width,
+                                              pnlScanTrigger.Bottom + nMargin);
+                dlg.Controls.Add(btnClose);
+                HmiTheme.Apply(btnClose);
+
+                bScanTriggerDialogOpen = true;
+                try
+                {
+                    dlg.ShowDialog(owner);
+                }
+                finally
+                {
+                    // Before the dialog is disposed, which would take the card
+                    // with it.
+                    bScanTriggerDialogOpen = false;
+                    ReclaimScanTriggerPanel();
+                }
             }
-            pnlScanTrigger.Location = location;
-            pnlScanTrigger.Height = nHeight;
         }
 
         private void ReclaimScanTriggerPanel()

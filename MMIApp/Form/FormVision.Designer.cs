@@ -54,6 +54,7 @@
             this.btnConnect = new MMI.HmiButton();
             this.btnScanStart = new MMI.HmiButton();
             this.btnScanStop = new MMI.HmiButton();
+            this.btnScanTrigger = new MMI.HmiButton();
             this.pnlProfile = new MMI.HmiCard();
             this.profileView = new MMI.VisionProfileView();
             this.btnProfileSave = new MMI.HmiButton();
@@ -89,22 +90,22 @@
             // 
             this.pnlImage.Controls.Add(this.lblPixel);
             this.pnlImage.Controls.Add(this.imgView);
-            this.pnlImage.Location = new System.Drawing.Point(552, 184);
-            this.pnlImage.Size = new System.Drawing.Size(668, 620);
+            this.pnlImage.Location = new System.Drawing.Point(0, 184);
+            this.pnlImage.Size = new System.Drawing.Size(1220, 620);
             this.pnlImage.TitleText = "Image";
             this.pnlImage.Name = "pnlImage";
             // 
             // imgView
             // 
             this.imgView.Location = new System.Drawing.Point(14, 40);
-            this.imgView.Size = new System.Drawing.Size(640, 546);
+            this.imgView.Size = new System.Drawing.Size(1192, 546);
             this.imgView.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.imgView.Name = "imgView";
             // 
             // lblPixel
             // 
             this.lblPixel.Location = new System.Drawing.Point(14, 590);
-            this.lblPixel.Size = new System.Drawing.Size(640, 24);
+            this.lblPixel.Size = new System.Drawing.Size(1192, 24);
             this.lblPixel.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.lblPixel.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(154)))), ((int)(((byte)(160)))), ((int)(((byte)(166)))));
             this.lblPixel.BackColor = System.Drawing.Color.Transparent;
@@ -114,6 +115,7 @@
             // 
             // pnlControl
             // 
+            this.pnlControl.Controls.Add(this.btnScanTrigger);
             this.pnlControl.Controls.Add(this.btnScanStop);
             this.pnlControl.Controls.Add(this.btnScanStart);
             this.pnlControl.Controls.Add(this.btnConnect);
@@ -307,7 +309,7 @@
             // btnScanStart
             // 
             this.btnScanStart.Location = new System.Drawing.Point(14, 332);
-            this.btnScanStart.Size = new System.Drawing.Size(190, 52);
+            this.btnScanStart.Size = new System.Drawing.Size(124, 52);
             this.btnScanStart.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.btnScanStart.Text = "SCAN START";
             this.btnScanStart.Role = MMI.HmiButtonRole.Success;
@@ -317,13 +319,23 @@
             // 
             // btnScanStop
             // 
-            this.btnScanStop.Location = new System.Drawing.Point(210, 332);
-            this.btnScanStop.Size = new System.Drawing.Size(188, 52);
+            this.btnScanStop.Location = new System.Drawing.Point(144, 332);
+            this.btnScanStop.Size = new System.Drawing.Size(124, 52);
             this.btnScanStop.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.btnScanStop.Text = "SCAN STOP";
             this.btnScanStop.Role = MMI.HmiButtonRole.Danger;
             this.btnScanStop.Name = "btnScanStop";
             this.btnScanStop.Click += new System.EventHandler(this.btnScanStop_Click);
+            //
+            // btnScanTrigger
+            //
+            this.btnScanTrigger.Location = new System.Drawing.Point(274, 332);
+            this.btnScanTrigger.Size = new System.Drawing.Size(124, 52);
+            this.btnScanTrigger.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.btnScanTrigger.Text = "SCAN SET";
+            this.btnScanTrigger.Role = MMI.HmiButtonRole.Primary;
+            this.btnScanTrigger.Name = "btnScanTrigger";
+            this.btnScanTrigger.Click += new System.EventHandler(this.btnScanTrigger_Click);
             // 
             // btnConnect
             // 
@@ -607,6 +619,7 @@
         public MMI.MotorJogBar motorBar;
         private MMI.HmiButton btnScanStart;
         private MMI.HmiButton btnScanStop;
+        private MMI.HmiButton btnScanTrigger;
         private System.Windows.Forms.Timer tmrStatus;
         private System.Windows.Forms.Timer tmrDisplay;
     }

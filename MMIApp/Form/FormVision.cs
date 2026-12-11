@@ -43,9 +43,6 @@ namespace MMI
         // The axis a scan runs on, as FormScanTrigger has it: what the motor
         // strip starts on here.
         private const int ScanTriggerAxis = 0;
-        // Where TRIGGER's Scan Trigger card goes on this screen: left of the
-        // image, which was narrowed to make room for it.
-        private static readonly System.Drawing.Point ScanTriggerPanelLocation = new System.Drawing.Point(0, 184);
 
         private FormMain frmMain = null;
 
@@ -94,14 +91,10 @@ namespace MMI
             if (Visible)
             {
                 if (!bTriedOpen) Connect();
+                // Coming back to this screen: take the current answer rather
+                // than wait for the next change of it.
                 if (frmMain != null && frmMain.frmScanTrigger != null)
                 {
-                    // TRIGGER's Scan Trigger card, beside the image: the recipe
-                    // can be checked and changed without leaving the image.
-                    frmMain.frmScanTrigger.LendScanTriggerPanel(this, ScanTriggerPanelLocation,
-                                                                pnlImage.Height);
-                    // Take the current answer rather than wait for the next
-                    // change of it.
                     ScanStartReadyChanged(frmMain.frmScanTrigger.ScanStartReady);
                 }
                 tmrStatus.Start();
@@ -183,6 +176,14 @@ namespace MMI
             strScanStartResult = CLanguage.Format("Scan: {0}", strResult);
             bScanStartWarn = !bStarted;
             ShowStatus();
+        }
+
+        // TRIGGER's Scan Trigger card in a pop-up: set the recipe, close it, and
+        // the image is still there at full size.
+        private void btnScanTrigger_Click(object sender, EventArgs e)
+        {
+            if (frmMain == null || frmMain.frmScanTrigger == null) return;
+            frmMain.frmScanTrigger.ShowScanTriggerDialog(this);
         }
 
         private void btnScanStop_Click(object sender, EventArgs e)
@@ -622,6 +623,7 @@ namespace MMI
             txtBufferCount.ReadOnly = !bOnline;
             btnConnect.Enabled = !bGrabbing;
             btnScanLink.Enabled = !bScanArmed;
+            btnScanTrigger.Enabled = !bScanArmed;
             btnWiringA.Enabled = !bScanArmed;
             btnWiringB.Enabled = !bScanArmed;
             btnLoadImage.Enabled = !bScanArmed;
