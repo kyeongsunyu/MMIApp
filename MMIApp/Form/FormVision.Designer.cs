@@ -89,22 +89,22 @@
             // 
             this.pnlImage.Controls.Add(this.lblPixel);
             this.pnlImage.Controls.Add(this.imgView);
-            this.pnlImage.Location = new System.Drawing.Point(0, 184);
-            this.pnlImage.Size = new System.Drawing.Size(1220, 620);
+            this.pnlImage.Location = new System.Drawing.Point(552, 184);
+            this.pnlImage.Size = new System.Drawing.Size(668, 620);
             this.pnlImage.TitleText = "Image";
             this.pnlImage.Name = "pnlImage";
             // 
             // imgView
             // 
             this.imgView.Location = new System.Drawing.Point(14, 40);
-            this.imgView.Size = new System.Drawing.Size(1192, 546);
+            this.imgView.Size = new System.Drawing.Size(640, 546);
             this.imgView.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.imgView.Name = "imgView";
             // 
             // lblPixel
             // 
             this.lblPixel.Location = new System.Drawing.Point(14, 590);
-            this.lblPixel.Size = new System.Drawing.Size(1192, 24);
+            this.lblPixel.Size = new System.Drawing.Size(640, 24);
             this.lblPixel.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.lblPixel.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(154)))), ((int)(((byte)(160)))), ((int)(((byte)(166)))));
             this.lblPixel.BackColor = System.Drawing.Color.Transparent;

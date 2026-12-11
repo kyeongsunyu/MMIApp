@@ -121,7 +121,9 @@ namespace MMI
         private static void ScanTriggerFinished(int nState)
         {
             FormScanTrigger frm = (MmiGV.frmMain != null) ? MmiGV.frmMain.frmScanTrigger : null;
-            if (frm == null || !frm.bScanTriggerWatch) return;
+            // A running scan is followed even when the poll has stopped (an edit
+            // during the scan stops it), or START would stay off after it ends.
+            if (frm == null || (!frm.bScanTriggerWatch && frm.ScanStartReady)) return;
 
             bool bRead = MmiGV.pShMem.GetScanTriggerDisplay();
             frm.ScanTriggerFinished(nState, bRead);

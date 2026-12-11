@@ -71,9 +71,11 @@
             this.btnMenuAlarm = new MMI.HmiRailButton();
             this.btnMenuLog = new MMI.HmiRailButton();
             this.btnMenuCalib = new MMI.HmiRailButton();
+            this.btnMenuVision = new MMI.HmiRailButton();
             this.lblSubTitle = new System.Windows.Forms.Label();
             this.flpSubAuto = new System.Windows.Forms.FlowLayoutPanel();
             this.btnSubAuto1 = new MMI.HmiButton();
+            this.flpSubVision = new System.Windows.Forms.FlowLayoutPanel();
             this.btnSubTrigger = new MMI.HmiButton();
             this.btnSubVision = new MMI.HmiButton();
             this.flpSubManual = new System.Windows.Forms.FlowLayoutPanel();
@@ -103,6 +105,7 @@
             this.flpTopButtons.SuspendLayout();
             this.flpTopStatus.SuspendLayout();
             this.flpSubAuto.SuspendLayout();
+            this.flpSubVision.SuspendLayout();
             this.flpSubManual.SuspendLayout();
             this.flpSubData.SuspendLayout();
             this.flpSubIO.SuspendLayout();
@@ -131,6 +134,7 @@
             // 
             // pnlRail
             // 
+            this.pnlRail.Controls.Add(this.btnMenuVision);
             this.pnlRail.Controls.Add(this.btnMenuCalib);
             this.pnlRail.Controls.Add(this.btnMenuLog);
             this.pnlRail.Controls.Add(this.btnMenuAlarm);
@@ -152,6 +156,7 @@
             this.pnlSubMenu.Controls.Add(this.flpSubData);
             this.pnlSubMenu.Controls.Add(this.flpSubManual);
             this.pnlSubMenu.Controls.Add(this.flpSubAuto);
+            this.pnlSubMenu.Controls.Add(this.flpSubVision);
             this.pnlSubMenu.Controls.Add(this.lblSubTitle);
             this.pnlSubMenu.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(34)))), ((int)(((byte)(38)))));
             this.pnlSubMenu.Dock = System.Windows.Forms.DockStyle.Left;
@@ -549,7 +554,18 @@
             this.btnMenuCalib.TabStop = false;
             this.btnMenuCalib.Name = "btnMenuCalib";
             this.btnMenuCalib.Click += new System.EventHandler(this.btnMenuClick);
-            // 
+            //
+            // btnMenuVision
+            //
+            this.btnMenuVision.Dock = System.Windows.Forms.DockStyle.Top;
+            this.btnMenuVision.Size = new System.Drawing.Size(72, 64);
+            this.btnMenuVision.Glyph = "";
+            this.btnMenuVision.Text = "Vision";
+            this.btnMenuVision.Tag = "9";
+            this.btnMenuVision.TabStop = false;
+            this.btnMenuVision.Name = "btnMenuVision";
+            this.btnMenuVision.Click += new System.EventHandler(this.btnMenuClick);
+            //
             // lblSubTitle
             // 
             this.lblSubTitle.Dock = System.Windows.Forms.DockStyle.Top;
@@ -563,8 +579,6 @@
             // flpSubAuto
             // 
             this.flpSubAuto.Controls.Add(this.btnSubAuto1);
-            this.flpSubAuto.Controls.Add(this.btnSubTrigger);
-            this.flpSubAuto.Controls.Add(this.btnSubVision);
             this.flpSubAuto.Dock = System.Windows.Forms.DockStyle.Fill;
             this.flpSubAuto.Size = new System.Drawing.Size(168, 950);
             this.flpSubAuto.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
@@ -582,7 +596,18 @@
             this.btnSubAuto1.TabStop = false;
             this.btnSubAuto1.Name = "btnSubAuto1";
             this.btnSubAuto1.Click += new System.EventHandler(this.btnSubMenuClick);
-            // 
+            //
+            // flpSubVision
+            //
+            this.flpSubVision.Controls.Add(this.btnSubTrigger);
+            this.flpSubVision.Controls.Add(this.btnSubVision);
+            this.flpSubVision.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.flpSubVision.Size = new System.Drawing.Size(168, 950);
+            this.flpSubVision.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
+            this.flpSubVision.WrapContents = false;
+            this.flpSubVision.Visible = false;
+            this.flpSubVision.Name = "flpSubVision";
+            //
             // btnSubTrigger
             // 
             this.btnSubTrigger.Size = new System.Drawing.Size(168, 44);
@@ -847,6 +872,8 @@
             this.flpSubManual.PerformLayout();
             this.flpSubAuto.ResumeLayout(false);
             this.flpSubAuto.PerformLayout();
+            this.flpSubVision.ResumeLayout(false);
+            this.flpSubVision.PerformLayout();
             this.flpTopStatus.ResumeLayout(false);
             this.flpTopStatus.PerformLayout();
             this.flpTopButtons.ResumeLayout(false);
@@ -903,9 +930,11 @@
         public MMI.HmiRailButton btnMenuAlarm;
         public MMI.HmiRailButton btnMenuLog;
         public MMI.HmiRailButton btnMenuCalib;
+        public MMI.HmiRailButton btnMenuVision;
         private System.Windows.Forms.Label lblSubTitle;
         private System.Windows.Forms.FlowLayoutPanel flpSubAuto;
         public MMI.HmiButton btnSubAuto1;
+        private System.Windows.Forms.FlowLayoutPanel flpSubVision;
         public MMI.HmiButton btnSubTrigger;
         public MMI.HmiButton btnSubVision;
         private System.Windows.Forms.FlowLayoutPanel flpSubManual;

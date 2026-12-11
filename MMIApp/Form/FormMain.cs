@@ -87,6 +87,10 @@ namespace MMI
             ALARM   = 6,
             LOG     = 7,
             CALIB   = 8,
+            // TRIGGER and VISION, under Teach. Their screen numbers (12, 13)
+            // stay what they were - DM 7, CThreadMain and the PWDLEVEL rows
+            // all use them - and GroupOf places them here instead.
+            VISION  = 9,
         }
 
         private sealed class ScreenEntry
@@ -178,6 +182,7 @@ namespace MMI
             RegisterScreen((int)MmiGV.eSCRNO.CALIB,             "TEACH",         frmCalib);
 
             m_dicSubMenu[(int)eScreenGroup.AUTO]    = flpSubAuto;
+            m_dicSubMenu[(int)eScreenGroup.VISION]  = flpSubVision;
             m_dicSubMenu[(int)eScreenGroup.MANUAL]  = flpSubManual;
             m_dicSubMenu[(int)eScreenGroup.DATA]    = flpSubData;
             m_dicSubMenu[(int)eScreenGroup.MONITOR] = flpSubIO;
@@ -257,8 +262,15 @@ namespace MMI
         }
 
         // 41 -> 4, 8 -> 8. Teach is a single digit screen number of its own.
+        // TRIGGER and VISION kept their Auto numbers when they moved to the
+        // Vision group.
         private static int GroupOf(int nScreenNo)
         {
+            if (nScreenNo == (int)MmiGV.eSCRNO.AUTO_TRIGGER ||
+                nScreenNo == (int)MmiGV.eSCRNO.AUTO_VISION)
+            {
+                return (int)eScreenGroup.VISION;
+            }
             return (nScreenNo >= 10) ? nScreenNo / 10 : nScreenNo;
         }
 
@@ -598,6 +610,7 @@ namespace MMI
             btnMenuAlarm.Enabled   = bOperator;
             btnMenuLog.Enabled     = bOperator;
             btnMenuCalib.Enabled   = bEngineer;
+            btnMenuVision.Enabled  = bEngineer;
             btnTenKey.Enabled      = bOperator;
 
             btnSubRecipe.Enabled      = bOperator;
@@ -608,8 +621,8 @@ namespace MMI
             btnSubMotorCfg.Enabled    = bEngineer;
             btnSubLifeTime.Enabled    = bMaintenance;
 
-            // The scan trigger screen sits in the Auto group, which everyone
-            // can open, but it stays at the engineer level it had under Motor.
+            // TRIGGER and VISION (the Vision group, under Teach) stay at the
+            // engineer level they have had since TRIGGER sat under Motor.
             btnSubTrigger.Enabled     = bEngineer;
             btnSubVision.Enabled      = bEngineer;
 

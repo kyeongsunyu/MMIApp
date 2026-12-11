@@ -43,6 +43,9 @@ namespace MMI
         // The axis a scan runs on, as FormScanTrigger has it: what the motor
         // strip starts on here.
         private const int ScanTriggerAxis = 0;
+        // Where TRIGGER's Scan Trigger card goes on this screen: left of the
+        // image, which was narrowed to make room for it.
+        private static readonly System.Drawing.Point ScanTriggerPanelLocation = new System.Drawing.Point(0, 184);
 
         private FormMain frmMain = null;
 
@@ -91,10 +94,14 @@ namespace MMI
             if (Visible)
             {
                 if (!bTriedOpen) Connect();
-                // Coming back to this screen after a SET: take the current answer
-                // rather than wait for the next change of it.
                 if (frmMain != null && frmMain.frmScanTrigger != null)
                 {
+                    // TRIGGER's Scan Trigger card, beside the image: the recipe
+                    // can be checked and changed without leaving the image.
+                    frmMain.frmScanTrigger.LendScanTriggerPanel(this, ScanTriggerPanelLocation,
+                                                                pnlImage.Height);
+                    // Take the current answer rather than wait for the next
+                    // change of it.
                     ScanStartReadyChanged(frmMain.frmScanTrigger.ScanStartReady);
                 }
                 tmrStatus.Start();
@@ -139,8 +146,9 @@ namespace MMI
         // is still set on TRIGGER, which still owns the state that decides whether
         // a START is possible; only the press happens here.
 
-        // Called by FormScanTrigger whenever that answer changes: a SET SEQ
-        // accepted turns it on, editing a field or starting a cycle turns it off.
+        // Called by FormScanTrigger whenever that answer changes: starting a
+        // cycle turns it off, DONE or ABORTED turns it back on. No SET is
+        // needed in between: START sends the recipe itself when it has to.
         public void ScanStartReadyChanged(bool bReady)
         {
             if (IsHandleCreated && InvokeRequired)

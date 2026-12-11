@@ -420,6 +420,16 @@ namespace MMI
             m_swVisionMotor.Restart();
 
             frm.motorBar.Render(MmiGV.pShMem.GetMotorStatus(frm.motorBar.Axis));
+
+            // TRIGGER's Scan Trigger card is on this screen too. Follow a scan
+            // it set or started (state, line rate, DONE) the way TRIGGER does;
+            // the counter and the hardware cards are not here, so only the
+            // display is read.
+            FormScanTrigger trig = MmiGV.frmMain.frmScanTrigger;
+            if (trig != null && trig.bScanTriggerWatch && MmiGV.pShMem.GetScanTriggerDisplay())
+            {
+                trig.RenderFromSeq(true, false);
+            }
         }
 
         private static void Auto1Refresh()

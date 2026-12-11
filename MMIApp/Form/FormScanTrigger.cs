@@ -69,11 +69,42 @@ namespace MMI
             InitMotor();
         }
 
+        // The Scan Trigger card is shown on VISION as well, so that a scan can be
+        // set and started beside the image it produces. It is the one card,
+        // moved to whichever of the two screens is on display, not a copy: the
+        // recipe logic, the language and the keyboard stay attached to it.
+        private Point ptScanTriggerPanelHome = Point.Empty;
+        private Size szScanTriggerPanelHome = Size.Empty;
+
+        public void LendScanTriggerPanel(Control newParent, Point location, int nHeight)
+        {
+            if (ptScanTriggerPanelHome == Point.Empty && pnlScanTrigger.Parent == this)
+            {
+                ptScanTriggerPanelHome = pnlScanTrigger.Location;
+                szScanTriggerPanelHome = pnlScanTrigger.Size;
+            }
+            if (pnlScanTrigger.Parent != newParent)
+            {
+                newParent.Controls.Add(pnlScanTrigger);
+            }
+            pnlScanTrigger.Location = location;
+            pnlScanTrigger.Height = nHeight;
+        }
+
+        private void ReclaimScanTriggerPanel()
+        {
+            if (pnlScanTrigger.Parent == this || ptScanTriggerPanelHome == Point.Empty) return;
+            Controls.Add(pnlScanTrigger);
+            pnlScanTrigger.Location = ptScanTriggerPanelHome;
+            pnlScanTrigger.Size = szScanTriggerPanelHome;
+        }
+
         private void FormScanTrigger_VisibleChanged(object sender, EventArgs e)
         {
             bWatch = Visible;
             if (Visible)
             {
+                ReclaimScanTriggerPanel();
                 nLastState = -1;
                 nLastValidate = -1;
             }

@@ -169,7 +169,7 @@ namespace MMI
             // Setting the text fires TextChanged, which does this too. Doing it
             // here as well keeps the state right without depending on that.
             bScanTriggerWatch = false;
-            SetScanStartReady(false);
+            InvalidateScanRecipe();
             ClearScanTriggerDisplay();
             lblScanTrigResult.Text = "-";
         }
@@ -197,7 +197,7 @@ namespace MMI
         private void ScanTriggerInput_TextChanged(object sender, EventArgs e)
         {
             bScanTriggerWatch = false;
-            SetScanStartReady(false);
+            InvalidateScanRecipe();
             ClearScanTriggerDisplay();
             lblScanTrigResult.Text = "-";
         }
@@ -508,6 +508,7 @@ namespace MMI
             {
                 bScanTriggerWatch = false;
                 lblScanTrigResult.Text = (d.nState == 7) ? "DONE" : "ABORTED";
+                SetScanRunning(false);
             }
 
             // Last, so it overrides whatever the rest of this wrote.
@@ -519,10 +520,13 @@ namespace MMI
             // measurement - which is what has made the last several faults
             // impossible to tell apart without a console. SEQ echoes its recipe
             // back so the panel can say it instead.
+            //
+            // START sends the panel's recipe itself when this is so, so the
+            // cell only says that it will.
             if (!ScanTriggerRecipeMatchesPanel(d))
             {
-                lblScanTrigResult.Text = "SET REQUIRED";
-                SetScanStartReady(false);
+                lblScanTrigResult.Text = "CHANGED";
+                InvalidateScanRecipe();
             }
         }
 
@@ -574,7 +578,7 @@ namespace MMI
             if (ScanTriggerToUiThread(ScanTriggerLinkLost)) return;
 
             bScanTriggerWatch = false;
-            SetScanStartReady(false);
+            SetScanRunning(false);
             lblScanTrigResult.Text = "POLL LOST";
         }
 
@@ -592,23 +596,34 @@ namespace MMI
                 frmMain.frmVision.ScanFinished(nState, (bRead && MmiGV.pShMem != null) ? MmiGV.pShMem.RScanTriggerDisplay.nTriggerCount : -1);
             lblScanTrigState.Text = ScanTriggerStateText(nState);
             lblScanTrigResult.Text = (nState == 7) ? "DONE" : "ABORTED";
+            SetScanRunning(false);
         }
 
         private void btnScanTrigSet_Click(object sender, EventArgs e)
+        {
+            ApplyScanTriggerRecipe();
+        }
+
+        // SET: checks the panel, writes the geometry, sends the recipe and
+        // confirms SEQ is holding it. Returns SEQ's validate code, 0 when it
+        // accepted the recipe, or -1 when it never got that far; the result
+        // cell says which. START calls this too, when the panel's recipe is
+        // not the one SEQ last accepted.
+        private int ApplyScanTriggerRecipe()
         {
             double[] adPos;
             double dPitch, dSpeed, dPulseUs;
             uint uCycles;
 
             bScanTriggerWatch = false;
-            SetScanStartReady(false);
+            InvalidateScanRecipe();
 
             if (!TryReadScanTriggerRecipe(out adPos, out dPitch, out dSpeed, out dPulseUs,
                                           out uCycles))
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "BAD NUMBER";
-                return;
+                return -1;
             }
 
             // Only the checks that need no machine knowledge. Everything else -
@@ -618,7 +633,7 @@ namespace MMI
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "BAD RANGE";
-                return;
+                return -1;
             }
 
             // 50 <= 51 < 52 <= 53, the same test SEQ makes. It is made here as
@@ -633,7 +648,7 @@ namespace MMI
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "BAD ORDER";
-                return;
+                return -1;
             }
 
             // Persist before sending. The refusals SEQ can still raise - not homed,
@@ -648,7 +663,7 @@ namespace MMI
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "NO LINK";
-                return;
+                return -1;
             }
 
             // The geometry goes into the motor index table before the recipe
@@ -659,7 +674,7 @@ namespace MMI
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "NO LINK";
-                return;
+                return -1;
             }
 
             // Send it, then check SEQ is holding what was sent.
@@ -697,7 +712,7 @@ namespace MMI
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "NO LINK";
-                return;
+                return -1;
             }
 
             // The link is up and SEQ answered, but it is answering about a
@@ -706,7 +721,7 @@ namespace MMI
             if (!bHeld)
             {
                 lblScanTrigResult.Text = "SET FAILED";
-                return;
+                return -1;
             }
 
             lblScanTrigResult.Text = ScanTriggerValidateText(nCode);
@@ -718,10 +733,13 @@ namespace MMI
             if (nCode == 5)  ShowScanTriggerPitchRefusal(dPitch);
             if (nCode == 15) ShowScanTriggerCyclesRefusal();
 
-            // SEQ accepted it, so the cycle can be started and the state row is
-            // worth following from here on.
-            SetScanStartReady(nCode == 0);
+            // SEQ accepted it, so START can send the cycle without another SET,
+            // and the state row is worth following from here on. SEQ's own
+            // state also settles whether a cycle is still running.
+            bScanRecipeAccepted = (nCode == 0);
+            SetScanRunning(ScanTriggerStateIsRunning(MmiGV.pShMem.RScanTriggerDisplay.nState));
             bScanTriggerWatch = true;
+            return nCode;
         }
 
         // The cycle states, as SEQ reports them in nState: 1..6 are the scan
@@ -743,6 +761,25 @@ namespace MMI
                 strResult = "NO LINK";
                 lblScanTrigResult.Text = strResult;
                 return false;
+            }
+
+            // No SET needed before every scan. When the panel holds the recipe
+            // SEQ last accepted, START goes straight on; when it does not (a
+            // value was edited, the recipe was loaded, SEQ was restarted) START
+            // does the SET itself first, with SET's checks and refusals, and
+            // goes on only if SEQ accepted it. SEQ's echo is read fresh, not
+            // taken from the last poll: SEQ may have been restarted since.
+            if (!bScanRecipeAccepted ||
+                RefreshScanTriggerDisplay() < 0 ||
+                !ScanTriggerRecipeMatchesPanel(MmiGV.pShMem.RScanTriggerDisplay) ||
+                MmiGV.pShMem.RScanTriggerDisplay.dRecipePitch <= 0.0)
+            {
+                int nSetCode = ApplyScanTriggerRecipe();
+                if (nSetCode != 0)
+                {
+                    strResult = "SET " + lblScanTrigResult.Text;
+                    return false;
+                }
             }
 
             // With the VISION scan link on, the line scan grabber is armed and
@@ -812,7 +849,7 @@ namespace MMI
                     bScanTriggerWatch = true;
                     strResult = "START";
                     lblScanTrigResult.Text = strResult;
-                    SetScanStartReady(false);
+                    SetScanRunning(true);
                     return true;
                 }
 
@@ -858,8 +895,9 @@ namespace MMI
             lblScanTrigResult.Text = strResult;
 
             // A second press while the cycle runs only earns a refusal from SEQ
-            // and a SEND COMMAND ERROR in its log. SET turns this back on.
-            SetScanStartReady(false);
+            // and a SEND COMMAND ERROR in its log. DONE or ABORTED turns START
+            // back on, with no SET needed.
+            SetScanRunning(true);
             return true;
         }
 
@@ -888,12 +926,12 @@ namespace MMI
                     strMsg = "축이 원점복귀되지 않았습니다.\n\n"
                            + "스캔은 절대위치(모터 인덱스 50~53)로 움직이므로\n"
                            + "원점이 잡혀 있어야 합니다. ALL HOME 실행 후\n"
-                           + "다시 SET 하십시오.";
+                           + "다시 START 하십시오.";
                     break;
                 case 14:
                     strMsg = "축이 아직 움직이고 있습니다.\n\n"
                            + "스캔 사이클이 축을 직접 구동하므로 정지 상태에서만\n"
-                           + "시작할 수 있습니다. 정지 후 다시 SET 하십시오.";
+                           + "시작할 수 있습니다. 정지 후 다시 START 하십시오.";
                     break;
                 default:
                     strMsg = "SEQ가 START를 받았으나 사이클을 시작하지 않았습니다.\n\n"
@@ -906,21 +944,32 @@ namespace MMI
                             MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        // Whether a START is possible right now: SEQ has accepted a SET and no
-        // cycle is already running. The button that acts on it sits on the
-        // VISION screen - that is where the image the scan produces appears, and
-        // leaving VISION to press START there would stop the grab - but the
-        // state behind it belongs here, with the recipe that earned it.
-        private bool bScanStartReady = false;
+        // Whether a START is possible right now: no cycle that START set going
+        // is still running. A recipe SET does not have to come first any more
+        // - START sends it itself when SEQ is not holding the panel's recipe -
+        // so the only thing that takes START away is a scan in progress. The
+        // button sits on the VISION screen, where the image the scan produces
+        // appears; the state behind it belongs here, with the recipe.
+        //
+        // bScanRecipeAccepted: SEQ accepted the recipe now on the panel, so
+        // START need not send it again. Any edit, a recipe load or SEQ holding
+        // a different recipe clears it.
+        private bool bScanRecipeAccepted = false;
+        private bool bScanRunning = false;
 
-        public bool ScanStartReady { get { return bScanStartReady; } }
+        public bool ScanStartReady { get { return !bScanRunning; } }
 
-        private void SetScanStartReady(bool bReady)
+        private void InvalidateScanRecipe()
         {
-            bScanStartReady = bReady;
+            bScanRecipeAccepted = false;
+        }
+
+        private void SetScanRunning(bool bRunning)
+        {
+            bScanRunning = bRunning;
             if (frmMain != null && frmMain.frmVision != null)
             {
-                frmMain.frmVision.ScanStartReadyChanged(bReady);
+                frmMain.frmVision.ScanStartReadyChanged(ScanStartReady);
             }
         }
 
