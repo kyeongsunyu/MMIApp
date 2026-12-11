@@ -673,3 +673,5 @@ X {0}  Y {1}  value {2}|X {0}  Y {1}  giá trị {2}
 {0} items.|{0} hạng mục.
 {0}: count reset.|{0}: đã đặt lại số đếm.
 {0}: limit {1} staged. APPLY saves it.|{0}: giới hạn {1} chờ áp dụng. Nhấn ÁP DỤNG để lưu.
+DISCONNECT|NGẮT KẾT NỐI
+Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|Đã ngắt kết nối. Phần mềm khác (GenICam) có thể dùng camera. Nhấn KẾT NỐI để chiếm lại.

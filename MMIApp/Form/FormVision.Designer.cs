@@ -341,7 +341,7 @@
             // 
             this.btnConnect.Location = new System.Drawing.Point(278, 44);
             this.btnConnect.Size = new System.Drawing.Size(120, 52);
-            this.btnConnect.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.btnConnect.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.btnConnect.Text = "CONNECT";
             this.btnConnect.Name = "btnConnect";
             this.btnConnect.Click += new System.EventHandler(this.btnConnect_Click);

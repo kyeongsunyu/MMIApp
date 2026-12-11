@@ -673,3 +673,5 @@ X {0}  Y {1}  value {2}|X {0}  Y {1}  值 {2}
 {0} items.|共 {0} 项
 {0}: count reset.|{0}: 计数已清零。
 {0}: limit {1} staged. APPLY saves it.|{0}: 上限 {1} 待应用。按应用保存。
+DISCONNECT|断开连接
+Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|已断开。相机可供其他软件(GenICam)使用。按连接重新占用。

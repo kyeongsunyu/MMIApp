@@ -48,6 +48,8 @@ namespace MMI
 
         private VisionGrabber grabber;
         private bool bTriedOpen;
+        // DISCONNECT was pressed: the camera was handed back on purpose.
+        private bool bReleased;
         private string strOpenError = "";
         private byte[] frame = new byte[0];
         private int nTickLastAnalysis;
@@ -78,7 +80,7 @@ namespace MMI
         private void Init()
         {
             imgView.PixelChanged += ImgView_PixelChanged;
-            CLanguage.Changed += (s, e) => { ShowCamera(); ShowStatus(); };
+            CLanguage.Changed += (s, e) => { UpdateButtons(); ShowCamera(); ShowStatus(); };
             InitMotorBar();
             InitScanLink();
             UpdateButtons();
@@ -209,6 +211,7 @@ namespace MMI
         private void Connect()
         {
             bTriedOpen = true;
+            bReleased = false;
             CloseCamera();
 
             Cursor = Cursors.WaitCursor;
@@ -442,9 +445,27 @@ namespace MMI
             imgView.FitToWindow();
         }
 
+        // CONNECT takes the camera; DISCONNECT hands it back, closed, so that
+        // other software (a GenICam browser, eGrabber Studio) can open it. The
+        // camera stays free until CONNECT is pressed again: leaving and coming
+        // back to this screen does not take it back.
         private void btnConnect_Click(object sender, EventArgs e)
         {
-            Connect();
+            if (grabber != null) Disconnect();
+            else Connect();
+        }
+
+        private void Disconnect()
+        {
+            if (grabber == null) return;
+            CloseCamera();
+            bReleased = true;
+            strOpenError = "";
+            // SEQ no longer waits for VISION before a scan.
+            RefreshLink();
+            UpdateButtons();
+            ShowCamera();
+            ShowStatus();
         }
 
         private void btnBufferApply_Click(object sender, EventArgs e)
@@ -621,7 +642,11 @@ namespace MMI
             btnFreeze.Enabled = bGrabbing;
             btnBufferApply.Enabled = bOnline;
             txtBufferCount.ReadOnly = !bOnline;
-            btnConnect.Enabled = !bGrabbing;
+            // An armed scan is waiting for this camera, so it is not handed
+            // back in the middle of one.
+            btnConnect.Text = CLanguage.Text(bOnline ? "DISCONNECT" : "CONNECT");
+            btnConnect.Role = bOnline ? HmiButtonRole.Primary : HmiButtonRole.Normal;
+            btnConnect.Enabled = !bGrabbing && !bScanArmed;
             btnScanLink.Enabled = !bScanArmed;
             btnScanTrigger.Enabled = !bScanArmed;
             btnWiringA.Enabled = !bScanArmed;
@@ -650,7 +675,9 @@ namespace MMI
             string link = LinkStatusLine();
             if (grabber == null)
             {
-                sb.Append(CLanguage.Text("Offline. BMP files can be opened."));
+                sb.Append(CLanguage.Text(bReleased
+                    ? "Disconnected. The camera is free for other software (GenICam). CONNECT takes it back."
+                    : "Offline. BMP files can be opened."));
                 if (link.Length > 0) sb.Append("\n").Append(link);
                 if (strScanStartResult.Length > 0) sb.Append("\n").Append(strScanStartResult);
                 if (strOpenError.Length > 0) sb.Append("\n").Append(strOpenError);

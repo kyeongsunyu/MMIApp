@@ -673,3 +673,5 @@ X {0}  Y {1}  value {2}|X {0}  Y {1}  값 {2}
 {0} items.|{0}개 항목
 {0}: count reset.|{0}: 수량을 리셋했습니다.
 {0}: limit {1} staged. APPLY saves it.|{0}: 한계 {1} 대기 중. 적용을 누르면 저장됩니다.
+DISCONNECT|연결 해제
+Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|연결 해제됨. 다른 프로그램(GenICam)에서 카메라를 사용할 수 있습니다. 연결을 누르면 다시 점유합니다.
