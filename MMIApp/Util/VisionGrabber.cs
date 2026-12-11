@@ -24,6 +24,9 @@ namespace MMI
     // grabber decides where a frame ends. Hence NoteCameraHeight, which reads
     // and reports and writes nothing.
     //
+    // The one deliberate exception is live mode (SetLiveFeatures): for the
+    // length of a GRAB or SNAP the camera is put in free run, and put back.
+    //
     // This is the only class that names the Euresys types, so a PC without the
     // eGrabber runtime fails in Open (FileNotFoundException), which FormVision
     // turns into the offline screen.
@@ -526,6 +529,83 @@ namespace MMI
             return true;
         }
 
+        // ---------------------------------------------------------------------
+        // live mode
+        //
+        // The one exception to "the camera is not written". A GRAB or SNAP of
+        // its own needs lines, and with the camera waiting for an external line
+        // trigger (wiring B, the encoder pulses straight into the camera) there
+        // are none unless a scan is running: the live image stayed black with
+        // "Received 0". So for a GRAB / SNAP the camera (and, if configured,
+        // the grabber) gets the features in [VISION] LIVE CAMERA FEATURES /
+        // LIVE GRABBER FEATURES - by default TriggerMode=Off, free run - and
+        // every one goes back to the value it had as soon as the acquisition
+        // ends, and before a scan is armed. Never while grabbing: a camera may
+        // refuse a trigger change with its acquisition running.
+        private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> liveRemoteOriginals =
+            new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>();
+        private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> liveDeviceOriginals =
+            new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>();
+
+        public bool IsLiveMode { get { return liveRemoteOriginals.Count > 0 || liveDeviceOriginals.Count > 0; } }
+
+        public bool SetLiveFeatures(System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<string, string>> camera,
+                                    System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<string, string>> device,
+                                    out string strError)
+        {
+            strError = "";
+            if (grabber == null || bGrabbing) { strError = "grabber busy or closed"; return false; }
+
+            foreach (var f in device)
+            {
+                try
+                {
+                    if (!liveDeviceOriginals.Exists(o => o.Key == f.Key))
+                        liveDeviceOriginals.Add(new System.Collections.Generic.KeyValuePair<string, string>(f.Key, grabber.Device.Get<string>(f.Key)));
+                    grabber.Device.Set<string>(f.Key, f.Value);
+                }
+                catch (Exception ex)
+                {
+                    strError = CLanguage.Format("grabber {0}={1}: {2}", f.Key, f.Value, ex.Message);
+                    RestoreLiveFeatures();
+                    return false;
+                }
+            }
+            foreach (var f in camera)
+            {
+                try
+                {
+                    if (!liveRemoteOriginals.Exists(o => o.Key == f.Key))
+                        liveRemoteOriginals.Add(new System.Collections.Generic.KeyValuePair<string, string>(f.Key, grabber.Remote.Get<string>(f.Key)));
+                    grabber.Remote.Set<string>(f.Key, f.Value);
+                }
+                catch (Exception ex)
+                {
+                    strError = CLanguage.Format("camera {0}={1}: {2}", f.Key, f.Value, ex.Message);
+                    RestoreLiveFeatures();
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // The camera first, then the grabber, each last first.
+        public void RestoreLiveFeatures()
+        {
+            if (grabber == null || bGrabbing) return;
+            for (int i = liveRemoteOriginals.Count - 1; i >= 0; i--)
+            {
+                try { grabber.Remote.Set<string>(liveRemoteOriginals[i].Key, liveRemoteOriginals[i].Value); }
+                catch (Exception ex) { SetError(CLanguage.Format("Could not put the camera's {0} back to {1}: {2}", liveRemoteOriginals[i].Key, liveRemoteOriginals[i].Value, ex.Message)); }
+            }
+            liveRemoteOriginals.Clear();
+            for (int i = liveDeviceOriginals.Count - 1; i >= 0; i--)
+            {
+                try { grabber.Device.Set<string>(liveDeviceOriginals[i].Key, liveDeviceOriginals[i].Value); } catch (Exception) { }
+            }
+            liveDeviceOriginals.Clear();
+        }
+
         // Back to what the grabber had before SetDeviceFeatures, last first.
         public void RestoreDeviceFeatures()
         {
@@ -716,7 +796,8 @@ namespace MMI
         {
             Stop();
             // the board keeps its settings after this program, so hand it back
-            // as it was found
+            // as it was found - the camera too, if a GRAB changed it
+            RestoreLiveFeatures();
             RestoreBuffer();
             RestoreDeviceFeatures();
             if (grabber != null)

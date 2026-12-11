@@ -228,6 +228,10 @@ namespace MMI
             }
 
             if (grabber.IsGrabbing) grabber.Stop();
+            // A live GRAB put the camera in free run. Its end event reaches the
+            // screen only later, through the message queue, so the camera goes
+            // back on its trigger here, before the scan is armed.
+            grabber.RestoreLiveFeatures();
             if (!bWiringApplied) RefreshLink();
             if (!bWiringApplied)
             {

@@ -50,6 +50,8 @@ namespace MMI
         private bool bTriedOpen;
         // DISCONNECT was pressed: the camera was handed back on purpose.
         private bool bReleased;
+        // Why the last GRAB / SNAP could not put the camera in free run.
+        private string strLiveError = "";
         private string strOpenError = "";
         private byte[] frame = new byte[0];
         private int nTickLastAnalysis;
@@ -341,6 +343,11 @@ namespace MMI
 
         private void AcquisitionEnded()
         {
+            // The camera back on its external trigger once a GRAB / SNAP is
+            // over. A scan's own acquisition never had live mode on, and while
+            // another acquisition is already running this does nothing.
+            if (grabber != null) grabber.RestoreLiveFeatures();
+
             // The frame that ended the acquisition may still be waiting for the
             // display timer, and for a SNAP it is the only one there will be.
             if (bFramePending)
@@ -365,10 +372,32 @@ namespace MMI
             if (grabber == null || grabber.IsGrabbing) return;
             // a GRAB or SNAP of its own takes frames, not a scan's worth of lines
             grabber.RestoreBuffer();
+
+            // Live mode: the camera waits for an external line trigger, which
+            // only a running scan supplies, so for this GRAB / SNAP it is put
+            // in free run (see VisionGrabber.SetLiveFeatures). Put back when
+            // the acquisition ends. A refusal is shown and the GRAB still runs,
+            // in case the camera has a trigger of its own.
+            string strLive;
+            if (!grabber.SetLiveFeatures(CSystemConfig.ParseFeatures(CSystemConfig.VisionLiveCameraFeatures),
+                                         CSystemConfig.ParseFeatures(CSystemConfig.VisionLiveGrabberFeatures),
+                                         out strLive))
+            {
+                strLiveError = CLanguage.Format("Live mode refused: {0}", strLive);
+            }
+            else
+            {
+                strLiveError = "";
+            }
+
             if (grabber.Start(nFrames))
             {
                 nTickStart = Environment.TickCount;
                 bWaitingFirstFrame = true;
+            }
+            else
+            {
+                grabber.RestoreLiveFeatures();
             }
             UpdateButtons();
             ShowStatus();
@@ -695,6 +724,8 @@ namespace MMI
             if (fmt.Length > 0) sb.Append("\n").Append(CLanguage.Format("Last frame: {0}", fmt));
 
             bool bWarn = false;
+            if (grabber.IsLiveMode) sb.Append("\n").Append(CLanguage.Format("Live: {0}", CSystemConfig.VisionLiveCameraFeatures));
+            if (strLiveError.Length > 0) { sb.Append("\n").Append(strLiveError); bWarn = true; }
             if (link.Length > 0) sb.Append("\n").Append(link);
             if (strLinkError.Length > 0) { sb.Append("\n").Append(strLinkError); bWarn = true; }
             if (strScanResult.Length > 0) { sb.Append("\n").Append(strScanResult); bWarn |= bScanWarn; }

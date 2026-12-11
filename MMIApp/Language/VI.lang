@@ -675,3 +675,5 @@ X {0}  Y {1}  value {2}|X {0}  Y {1}  giá trị {2}
 {0}: limit {1} staged. APPLY saves it.|{0}: giới hạn {1} chờ áp dụng. Nhấn ÁP DỤNG để lưu.
 DISCONNECT|NGẮT KẾT NỐI
 Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|Đã ngắt kết nối. Phần mềm khác (GenICam) có thể dùng camera. Nhấn KẾT NỐI để chiếm lại.
+Live: {0}|Trực tiếp: {0}
+Live mode refused: {0}|Chế độ trực tiếp bị từ chối: {0}

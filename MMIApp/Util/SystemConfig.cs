@@ -69,6 +69,16 @@ namespace MMI
         public static string VisionFeaturesB = "CameraControlMethod=NC";
         public static bool VisionScanLink = false;
 
+        // VISION live mode: what a GRAB / SNAP of its own sets for its length,
+        // and puts back when it ends. The camera waits for an external line
+        // trigger for a scan, so without these a live image gets no lines. The
+        // camera (remote device) first: free run by default. The grabber
+        // (Device module) part is empty by default; wiring A may need its
+        // cycle trigger made internal, e.g. CycleTriggerSource=Immediate.
+        // Both empty turns live mode off.
+        public static string VisionLiveCameraFeatures = "TriggerMode=Off";
+        public static string VisionLiveGrabberFeatures = "";
+
         public static void Load()
         {
             CIniHelper ini = new CIniHelper(IniFile);
@@ -91,6 +101,8 @@ namespace MMI
             VisionFeaturesA = ReadString(ini, SectionVision, "GRABBER FEATURES A", VisionFeaturesA);
             VisionFeaturesB = ReadString(ini, SectionVision, "GRABBER FEATURES B", VisionFeaturesB);
             VisionScanLink = ReadInteger(ini, SectionVision, "SCAN LINK", VisionScanLink ? 1 : 0) != 0;
+            VisionLiveCameraFeatures = ReadString(ini, SectionVision, "LIVE CAMERA FEATURES", VisionLiveCameraFeatures);
+            VisionLiveGrabberFeatures = ReadString(ini, SectionVision, "LIVE GRABBER FEATURES", VisionLiveGrabberFeatures);
         }
 
         public static void SaveVision()
