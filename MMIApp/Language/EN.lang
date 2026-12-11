@@ -677,3 +677,5 @@ DISCONNECT|DISCONNECT
 Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.
 Live: {0}|Live: {0}
 Live mode refused: {0}|Live mode refused: {0}
+Lead-in: {0:N0} lines cut, image {1:N0} lines|Lead-in: {0:N0} lines cut, image {1:N0} lines
+Lead-in (mm)|Lead-in (mm)

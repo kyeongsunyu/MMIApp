@@ -65,6 +65,8 @@
             this.rdoScanTrigVisionSkip = new System.Windows.Forms.RadioButton();
             this.lblcapScanTrigCycles = new System.Windows.Forms.Label();
             this.txtScanTrigCycles = new System.Windows.Forms.TextBox();
+            this.lblcapScanTrigLeadIn = new System.Windows.Forms.Label();
+            this.txtScanTrigLeadIn = new System.Windows.Forms.TextBox();
             this.pnlGeometry = new MMI.HmiCard();
             this.pnlGeometryView = new System.Windows.Forms.Panel();
             this.pnlCounter = new MMI.HmiCard();
@@ -178,6 +180,8 @@
             this.pnlScanTrigger.Controls.Add(this.btnScanTrigTest);
             this.pnlScanTrigger.Controls.Add(this.txtScanTrigCycles);
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigCycles);
+            this.pnlScanTrigger.Controls.Add(this.txtScanTrigLeadIn);
+            this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigLeadIn);
             this.pnlScanTrigger.Controls.Add(this.rdoScanTrigVisionSkip);
             this.pnlScanTrigger.Controls.Add(this.rdoScanTrigVisionUse);
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigVision);
@@ -618,7 +622,31 @@
             this.txtScanTrigCycles.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
             this.txtScanTrigCycles.Name = "txtScanTrigCycles";
             this.txtScanTrigCycles.TextChanged += new System.EventHandler(this.ScanTriggerInput_TextChanged);
-            // 
+            //
+            // lblcapScanTrigLeadIn
+            //
+            this.lblcapScanTrigLeadIn.Location = new System.Drawing.Point(356, 300);
+            this.lblcapScanTrigLeadIn.Size = new System.Drawing.Size(170, 22);
+            this.lblcapScanTrigLeadIn.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.lblcapScanTrigLeadIn.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(154)))), ((int)(((byte)(160)))), ((int)(((byte)(166)))));
+            this.lblcapScanTrigLeadIn.BackColor = System.Drawing.Color.Transparent;
+            this.lblcapScanTrigLeadIn.Text = "Lead-in (mm)";
+            this.lblcapScanTrigLeadIn.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lblcapScanTrigLeadIn.Name = "lblcapScanTrigLeadIn";
+            //
+            // txtScanTrigLeadIn
+            //
+            this.txtScanTrigLeadIn.Location = new System.Drawing.Point(356, 324);
+            this.txtScanTrigLeadIn.Size = new System.Drawing.Size(170, 28);
+            this.txtScanTrigLeadIn.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.txtScanTrigLeadIn.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(27)))), ((int)(((byte)(29)))), ((int)(((byte)(33)))));
+            this.txtScanTrigLeadIn.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
+            this.txtScanTrigLeadIn.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.txtScanTrigLeadIn.Text = "0.500";
+            this.txtScanTrigLeadIn.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
+            this.txtScanTrigLeadIn.Name = "txtScanTrigLeadIn";
+            this.txtScanTrigLeadIn.TextChanged += new System.EventHandler(this.ScanTriggerInput_TextChanged);
+            //
             // pnlGeometry
             // 
             this.pnlGeometry.Controls.Add(this.pnlGeometryView);
@@ -1783,6 +1811,8 @@
         private System.Windows.Forms.RadioButton rdoScanTrigVisionSkip;
         private System.Windows.Forms.Label lblcapScanTrigCycles;
         private System.Windows.Forms.TextBox txtScanTrigCycles;
+        private System.Windows.Forms.Label lblcapScanTrigLeadIn;
+        private System.Windows.Forms.TextBox txtScanTrigLeadIn;
         private MMI.HmiCard pnlGeometry;
         private System.Windows.Forms.Panel pnlGeometryView;
         private MMI.HmiCard pnlCounter;

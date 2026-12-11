@@ -677,3 +677,5 @@ DISCONNECT|연결 해제
 Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|연결 해제됨. 다른 프로그램(GenICam)에서 카메라를 사용할 수 있습니다. 연결을 누르면 다시 점유합니다.
 Live: {0}|라이브: {0}
 Live mode refused: {0}|라이브 모드 설정 거부: {0}
+Lead-in: {0:N0} lines cut, image {1:N0} lines|앞 여유: {0:N0}줄 잘라냄, 영상 {1:N0}줄
+Lead-in (mm)|앞 여유 거리 (mm)

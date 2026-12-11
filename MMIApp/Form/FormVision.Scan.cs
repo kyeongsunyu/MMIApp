@@ -63,6 +63,9 @@ namespace MMI
         private int nScanLines;
         private int nScanTriggers = -1;
         private int nScanReceivedLines;
+        // Lead-in lines to cut off the top of this scan, and how many were.
+        private int nScanSkipLines;
+        private int nScanCutLines;
         private int nScanFinishTick;
         private string strScanResult = "";
         private bool bScanWarn;
@@ -204,9 +207,13 @@ namespace MMI
 
         // TRIGGER START, before the START goes to SEQ. True when the scan may
         // go ahead: the link is off, or VISION is armed and SEQ holds the ready.
-        public bool PrepareForScan(int nLines, out string strError)
+        //
+        // nSkipLines: the lines the lead-in adds to the top, cut off the image
+        // before it is shown and saved (see CSystemConfig.VisionScanLeadInMm).
+        public bool PrepareForScan(int nLines, int nSkipLines, out string strError)
         {
             strError = "";
+            nScanSkipLines = (nSkipLines > 0 && nSkipLines < nLines) ? nSkipLines : 0;
             if (!ScanLinkOn) return true;
 
             if (grabber == null)
@@ -374,6 +381,21 @@ namespace MMI
             bScanGotFrame = true;
             nScanReceivedLines = imgView.ImageHeight;
 
+            // The lead-in's lines off the top: what the TDI stages gathered
+            // while the stage stood still, not the object. Only from a scan
+            // that came back whole, so the cut lines are the lead-in's.
+            nScanCutLines = 0;
+            if (nScanSkipLines > 0 && nScanReceivedLines == nScanLines && imgView.Pixels != null)
+            {
+                int w = imgView.ImageWidth, h = imgView.ImageHeight;
+                byte[] px = imgView.Pixels;
+                Buffer.BlockCopy(px, nScanSkipLines * w, px, 0, (h - nScanSkipLines) * w);
+                imgView.SetImage(px, w, h - nScanSkipLines);
+                imgView.Invalidate();
+                Analyse();
+                nScanCutLines = nScanSkipLines;
+            }
+
             try
             {
                 string folder = Path.Combine(ImageFolder(), "Scan", DateTime.Now.ToString("yyyyMMdd"));
@@ -402,6 +424,8 @@ namespace MMI
             strScanResult = CLanguage.Format("Scan: lines {0:N0} / expected {1:N0}, triggers {2}",
                                              nScanReceivedLines, nScanLines, nScanTriggers < 0 ? "-" : nScanTriggers.ToString("N0"))
                           + (bScanWarn ? "  " + CLanguage.Text("MISMATCH") : "  OK");
+            if (nScanCutLines > 0)
+                strScanResult += "\n" + CLanguage.Format("Lead-in: {0:N0} lines cut, image {1:N0} lines", nScanCutLines, nScanReceivedLines - nScanCutLines);
 
             // Where it went. ScanFrameArrived computed this path, saved to it
             // and dropped it, so the one thing the operator wants at the end of

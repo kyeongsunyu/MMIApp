@@ -677,3 +677,5 @@ DISCONNECT|NGẮT KẾT NỐI
 Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|Đã ngắt kết nối. Phần mềm khác (GenICam) có thể dùng camera. Nhấn KẾT NỐI để chiếm lại.
 Live: {0}|Trực tiếp: {0}
 Live mode refused: {0}|Chế độ trực tiếp bị từ chối: {0}
+Lead-in: {0:N0} lines cut, image {1:N0} lines|Đoạn đầu: cắt {0:N0} dòng, ảnh {1:N0} dòng
+Lead-in (mm)|Đoạn đầu (mm)

@@ -79,6 +79,30 @@ namespace MMI
         public static string VisionLiveCameraFeatures = "TriggerMode=Off";
         public static string VisionLiveGrabberFeatures = "";
 
+        // Scan lead-in, mm. A TDI camera's first lines after the triggers
+        // start carry what its stages gathered while it stood waiting (the
+        // first 256 lines came out saturated, the next ~260 fading), not the
+        // object. SET moves the trigger start (motor index 51) this much
+        // earlier, and VISION cuts the lines this distance makes off the top of
+        // the image, so the image starts at the trigger start typed on the
+        // panel. Machine side, like the camera it answers for; 0 turns it off.
+        public static double VisionScanLeadInMm = 0.5;
+        public const double VisionScanLeadInMaxMm = 50.0;
+
+        // How much earlier than the panel's value motor index 51 actually is,
+        // as the last SET wrote it. Kept apart from VisionScanLeadInMm because
+        // the panel shows index 51 plus this, and a table written before the
+        // lead-in existed (or with another lead-in) must not be shifted by a
+        // value it was never written with. Only SET changes it.
+        public static double VisionScanLeadInAppliedMm = 0.0;
+
+        public static void SaveScanLeadIn()
+        {
+            CIniHelper ini = new CIniHelper(IniFile);
+            ini.WriteString("SCAN LEAD IN MM", VisionScanLeadInMm.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), SectionVision);
+            ini.WriteString("SCAN LEAD IN APPLIED MM", VisionScanLeadInAppliedMm.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), SectionVision);
+        }
+
         public static void Load()
         {
             CIniHelper ini = new CIniHelper(IniFile);
@@ -103,6 +127,20 @@ namespace MMI
             VisionScanLink = ReadInteger(ini, SectionVision, "SCAN LINK", VisionScanLink ? 1 : 0) != 0;
             VisionLiveCameraFeatures = ReadString(ini, SectionVision, "LIVE CAMERA FEATURES", VisionLiveCameraFeatures);
             VisionLiveGrabberFeatures = ReadString(ini, SectionVision, "LIVE GRABBER FEATURES", VisionLiveGrabberFeatures);
+            double dLead;
+            if (double.TryParse(ReadString(ini, SectionVision, "SCAN LEAD IN MM",
+                                           VisionScanLeadInMm.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)),
+                                System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out dLead)
+                && dLead >= 0.0 && dLead <= VisionScanLeadInMaxMm)
+            {
+                VisionScanLeadInMm = dLead;
+            }
+            if (double.TryParse(ReadString(ini, SectionVision, "SCAN LEAD IN APPLIED MM", "0.000"),
+                                System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out dLead)
+                && dLead >= 0.0 && dLead <= VisionScanLeadInMaxMm)
+            {
+                VisionScanLeadInAppliedMm = dLead;
+            }
         }
 
         public static void SaveVision()

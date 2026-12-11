@@ -163,6 +163,7 @@ namespace MMI
             txtScanTrigPitch.Text = rcp.ScanPixelRes.ToString(RecipeNumberFormat);
             txtScanTrigSpeed.Text = rcp.ScanSpeed.ToString(RecipeNumberFormat);
             txtScanTrigPulse.Text = rcp.ScanPulseWidth.ToString(RecipeNumberFormat);
+            txtScanTrigLeadIn.Text = CSystemConfig.VisionScanLeadInMm.ToString("0.000");
 
             LoadScanPositionsFromMotorTable();
 
@@ -188,8 +189,10 @@ namespace MMI
             double[] adPos = MmiGV.mtSettingData[nAxis].dPosArray;
             if (adPos == null || adPos.Length <= ScanTriggerIdxLast) return;
 
+            // Index 51 holds the trigger start the lead-in moved earlier; the
+            // panel shows the one the operator typed, where the image starts.
             txtScanTrigMotionStart.Text = adPos[ScanTriggerIdxFirst    ].ToString("F3");
-            txtScanTrigStart.Text       = adPos[ScanTriggerIdxFirst + 1].ToString("F3");
+            txtScanTrigStart.Text       = (adPos[ScanTriggerIdxFirst + 1] + CSystemConfig.VisionScanLeadInAppliedMm).ToString("F3");
             txtScanTrigEnd.Text         = adPos[ScanTriggerIdxFirst + 2].ToString("F3");
             txtScanTrigMotionEnd.Text   = adPos[ScanTriggerIdxFirst + 3].ToString("F3");
         }
@@ -228,6 +231,25 @@ namespace MMI
 
             adPosMM = adPos;
             return true;
+        }
+
+        // The lead-in box: mm, 0 .. VisionScanLeadInMaxMm.
+        private bool TryReadScanLeadIn(out double dLeadMm)
+        {
+            if (!double.TryParse(txtScanTrigLeadIn.Text, out dLeadMm)) return false;
+            return dLeadMm >= 0.0 && dLeadMm <= CSystemConfig.VisionScanLeadInMaxMm;
+        }
+
+        // Lines the lead-in adds to the top of the image, for VISION to cut:
+        // the lead-in SEQ is running with over the pitch SEQ holds. Never the
+        // whole scan.
+        private int ScanLeadInLines(int nLineCount)
+        {
+            if (MmiGV.pShMem == null) return 0;
+            double dPitchMm = MmiGV.pShMem.RScanTriggerDisplay.dRecipePitch;
+            if (dPitchMm <= 0.0 || CSystemConfig.VisionScanLeadInAppliedMm <= 0.0) return 0;
+            int n = (int)Math.Round(CSystemConfig.VisionScanLeadInAppliedMm / dPitchMm);
+            return (n > 0 && n < nLineCount) ? n : 0;
         }
 
         // The scan geometry - four positions and the speed they are run at - into
@@ -651,6 +673,34 @@ namespace MMI
                 return -1;
             }
 
+            // The lead-in: the trigger starts this much before the typed
+            // trigger start, still inside the run-up, and VISION cuts the
+            // lines it adds. Index 51 gets the moved value; the panel keeps
+            // showing the typed one.
+            double dLeadMm;
+            if (!TryReadScanLeadIn(out dLeadMm))
+            {
+                ClearScanTriggerDisplay();
+                lblScanTrigResult.Text = "BAD LEAD-IN";
+                return -1;
+            }
+            if (adPos[1] - dLeadMm < adPos[0])
+            {
+                ClearScanTriggerDisplay();
+                lblScanTrigResult.Text = "BAD LEAD-IN";
+                MessageBox.Show("Lead-in이 가속 구간보다 깁니다.\n\n"
+                              + "Motion Start  : " + adPos[0].ToString("F3") + " mm\n"
+                              + "Trigger Start : " + adPos[1].ToString("F3") + " mm\n"
+                              + "Lead-in       : " + dLeadMm.ToString("F3") + " mm\n\n"
+                              + "트리거가 " + (adPos[1] - dLeadMm).ToString("F3") + " mm 에서 시작해야 하는데,\n"
+                              + "이는 Motion Start보다 앞입니다. Motion Start를 앞당기거나\n"
+                              + "Lead-in을 줄이십시오.",
+                                "SCAN TRIGGER", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return -1;
+            }
+            double[] adPosSent = (double[])adPos.Clone();
+            adPosSent[1] = adPos[1] - dLeadMm;
+
             // Persist before sending. The refusals SEQ can still raise - not homed,
             // no counter, speed beyond the axis - are machine states, not bad
             // numbers, and the operator should not lose what they typed to one.
@@ -670,12 +720,15 @@ namespace MMI
             // goes to SEQ, because that table is what SEQ judges the recipe
             // against - the line rate and the line count it sends back are
             // worked out from these very positions.
-            if (!WriteScanGeometryToMotorTable(adPos, dSpeed))
+            if (!WriteScanGeometryToMotorTable(adPosSent, dSpeed))
             {
                 ClearScanTriggerDisplay();
                 lblScanTrigResult.Text = "NO LINK";
                 return -1;
             }
+            CSystemConfig.VisionScanLeadInMm        = dLeadMm;
+            CSystemConfig.VisionScanLeadInAppliedMm = dLeadMm;
+            CSystemConfig.SaveScanLeadIn();
 
             // Send it, then check SEQ is holding what was sent.
             //
@@ -811,7 +864,9 @@ namespace MMI
                 frmMain.frmVision.ScanWithoutVision();
             }
             else if (frmMain != null && frmMain.frmVision != null &&
-                     !frmMain.frmVision.PrepareForScan(MmiGV.pShMem.RScanTriggerDisplay.nLineCount, out strVision))
+                     !frmMain.frmVision.PrepareForScan(MmiGV.pShMem.RScanTriggerDisplay.nLineCount,
+                                                       ScanLeadInLines(MmiGV.pShMem.RScanTriggerDisplay.nLineCount),
+                                                       out strVision))
             {
                 strResult = "VISION";
                 lblScanTrigResult.Text = strResult;

@@ -677,3 +677,5 @@ DISCONNECT|断开连接
 Disconnected. The camera is free for other software (GenICam). CONNECT takes it back.|已断开。相机可供其他软件(GenICam)使用。按连接重新占用。
 Live: {0}|实时: {0}
 Live mode refused: {0}|实时模式被拒绝: {0}
+Lead-in: {0:N0} lines cut, image {1:N0} lines|前导: 已裁掉 {0:N0} 行, 图像 {1:N0} 行
+Lead-in (mm)|前导距离 (mm)
