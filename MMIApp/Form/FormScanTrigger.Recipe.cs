@@ -95,6 +95,17 @@ namespace MMI
             return ScanTriggerVisionMode() == ScanTriggerVisionSkip;
         }
 
+        // Camera internal trigger (method A), [VISION] INTERNAL TRIGGER.
+        // VISION's alone: SEQ runs the same motion and the same pulses either
+        // way, so the recipe SEQ holds stays good and no SET is needed. It
+        // needs the pulses on the Coaxlink input as well (wiring A).
+        private void chkScanTrigCamInternal_CheckedChanged(object sender, EventArgs e)
+        {
+            if (CSystemConfig.VisionInternalTrigger == chkScanTrigCamInternal.Checked) return;
+            CSystemConfig.VisionInternalTrigger = chkScanTrigCamInternal.Checked;
+            CSystemConfig.SaveInternalTrigger();
+        }
+
         private void ScanTriggerVisionMode_CheckedChanged(object sender, EventArgs e)
         {
             ScanTriggerInput_TextChanged(sender, e);
@@ -164,6 +175,7 @@ namespace MMI
             txtScanTrigSpeed.Text = rcp.ScanSpeed.ToString(RecipeNumberFormat);
             txtScanTrigPulse.Text = rcp.ScanPulseWidth.ToString(RecipeNumberFormat);
             txtScanTrigLeadIn.Text = CSystemConfig.VisionScanLeadInMm.ToString("0.000");
+            chkScanTrigCamInternal.Checked = CSystemConfig.VisionInternalTrigger;
 
             LoadScanPositionsFromMotorTable();
 
@@ -866,6 +878,7 @@ namespace MMI
             else if (frmMain != null && frmMain.frmVision != null &&
                      !frmMain.frmVision.PrepareForScan(MmiGV.pShMem.RScanTriggerDisplay.nLineCount,
                                                        ScanLeadInLines(MmiGV.pShMem.RScanTriggerDisplay.nLineCount),
+                                                       MmiGV.pShMem.RScanTriggerDisplay.dLineRate,
                                                        out strVision))
             {
                 strResult = "VISION";

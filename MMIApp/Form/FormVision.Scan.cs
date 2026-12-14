@@ -210,7 +210,10 @@ namespace MMI
         //
         // nSkipLines: the lines the lead-in adds to the top, cut off the image
         // before it is shown and saved (see CSystemConfig.VisionScanLeadInMm).
-        public bool PrepareForScan(int nLines, int nSkipLines, out string strError)
+        //
+        // dLineRateHz: SEQ's line rate for the recipe, which the camera runs
+        // at by itself when [VISION] INTERNAL TRIGGER is on.
+        public bool PrepareForScan(int nLines, int nSkipLines, double dLineRateHz, out string strError)
         {
             strError = "";
             nScanSkipLines = (nSkipLines > 0 && nSkipLines < nLines) ? nSkipLines : 0;
@@ -252,8 +255,28 @@ namespace MMI
                 strError = CLanguage.Text("The scan could not be set up.") + "\n" + strBuf;
                 return false;
             }
+
+            // Camera internal trigger: the camera on its own line rate, the
+            // grabber starting the scan on the first pulse of the block at
+            // its input. Set after the scan buffer (which starts the setup
+            // note afresh) and put back when this scan's acquisition ends.
+            if (CSystemConfig.VisionInternalTrigger)
+            {
+                string strInt;
+                if (!grabber.SetScanInternalTrigger(CSystemConfig.ParseFeatures(CSystemConfig.VisionInternalCameraFeatures),
+                                                    CSystemConfig.VisionInternalLineRateFeature, dLineRateHz,
+                                                    CSystemConfig.ParseFeatures(CSystemConfig.VisionInternalGrabberFeatures),
+                                                    out strInt))
+                {
+                    grabber.RestoreBuffer();
+                    strError = CLanguage.Text("The camera internal trigger could not be set up.") + "\n" + strInt;
+                    return false;
+                }
+            }
+
             if (!grabber.Start(1))
             {
+                grabber.RestoreLiveFeatures();
                 strError = CLanguage.Text("The grabber could not be started.");
                 return false;
             }

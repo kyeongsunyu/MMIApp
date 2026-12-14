@@ -30,6 +30,8 @@
         {
             this.components = new System.ComponentModel.Container();
             this.pnlScanTrigger = new MMI.HmiCard();
+            this.pnlScanTrigModeGroup = new System.Windows.Forms.Panel();
+            this.pnlScanTrigVisionGroup = new System.Windows.Forms.Panel();
             this.rdoScanTrigPeriodic = new System.Windows.Forms.RadioButton();
             this.rdoScanTrigTimer = new System.Windows.Forms.RadioButton();
             this.lblcapScanTrig5 = new System.Windows.Forms.Label();
@@ -67,6 +69,7 @@
             this.txtScanTrigCycles = new System.Windows.Forms.TextBox();
             this.lblcapScanTrigLeadIn = new System.Windows.Forms.Label();
             this.txtScanTrigLeadIn = new System.Windows.Forms.TextBox();
+            this.chkScanTrigCamInternal = new System.Windows.Forms.CheckBox();
             this.pnlGeometry = new MMI.HmiCard();
             this.pnlGeometryView = new System.Windows.Forms.Panel();
             this.pnlCounter = new MMI.HmiCard();
@@ -182,8 +185,8 @@
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigCycles);
             this.pnlScanTrigger.Controls.Add(this.txtScanTrigLeadIn);
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigLeadIn);
-            this.pnlScanTrigger.Controls.Add(this.rdoScanTrigVisionSkip);
-            this.pnlScanTrigger.Controls.Add(this.rdoScanTrigVisionUse);
+            this.pnlScanTrigger.Controls.Add(this.chkScanTrigCamInternal);
+            this.pnlScanTrigger.Controls.Add(this.pnlScanTrigVisionGroup);
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrigVision);
             this.pnlScanTrigger.Controls.Add(this.btnScanTrigSet);
             this.pnlScanTrigger.Controls.Add(this.lblScanTrigResult);
@@ -212,16 +215,37 @@
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrig0);
             this.pnlScanTrigger.Controls.Add(this.txtScanTrigMotionStart);
             this.pnlScanTrigger.Controls.Add(this.lblcapScanTrig5);
-            this.pnlScanTrigger.Controls.Add(this.rdoScanTrigTimer);
-            this.pnlScanTrigger.Controls.Add(this.rdoScanTrigPeriodic);
+            this.pnlScanTrigger.Controls.Add(this.pnlScanTrigModeGroup);
             this.pnlScanTrigger.Location = new System.Drawing.Point(0, 86);
             this.pnlScanTrigger.Size = new System.Drawing.Size(540, 530);
             this.pnlScanTrigger.TitleText = "Scan Trigger";
             this.pnlScanTrigger.Name = "pnlScanTrigger";
-            // 
+            //
+            // pnlScanTrigModeGroup
+            //
+            // Each pair of radio buttons sits in a container of its own:
+            // WinForms makes every radio button in one container one group, so
+            // with both pairs straight on pnlScanTrigger, picking SKIP
+            // unchecked PERIODIC and the other way round.
+            this.pnlScanTrigModeGroup.Controls.Add(this.rdoScanTrigTimer);
+            this.pnlScanTrigModeGroup.Controls.Add(this.rdoScanTrigPeriodic);
+            this.pnlScanTrigModeGroup.Location = new System.Drawing.Point(14, 38);
+            this.pnlScanTrigModeGroup.Size = new System.Drawing.Size(356, 26);
+            this.pnlScanTrigModeGroup.BackColor = System.Drawing.Color.Transparent;
+            this.pnlScanTrigModeGroup.Name = "pnlScanTrigModeGroup";
+            //
+            // pnlScanTrigVisionGroup
+            //
+            this.pnlScanTrigVisionGroup.Controls.Add(this.rdoScanTrigVisionSkip);
+            this.pnlScanTrigVisionGroup.Controls.Add(this.rdoScanTrigVisionUse);
+            this.pnlScanTrigVisionGroup.Location = new System.Drawing.Point(356, 206);
+            this.pnlScanTrigVisionGroup.Size = new System.Drawing.Size(170, 26);
+            this.pnlScanTrigVisionGroup.BackColor = System.Drawing.Color.Transparent;
+            this.pnlScanTrigVisionGroup.Name = "pnlScanTrigVisionGroup";
+            //
             // rdoScanTrigPeriodic
-            // 
-            this.rdoScanTrigPeriodic.Location = new System.Drawing.Point(14, 38);
+            //
+            this.rdoScanTrigPeriodic.Location = new System.Drawing.Point(0, 0);
             this.rdoScanTrigPeriodic.Size = new System.Drawing.Size(170, 26);
             this.rdoScanTrigPeriodic.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.rdoScanTrigPeriodic.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
@@ -233,7 +257,7 @@
             // 
             // rdoScanTrigTimer
             // 
-            this.rdoScanTrigTimer.Location = new System.Drawing.Point(200, 38);
+            this.rdoScanTrigTimer.Location = new System.Drawing.Point(186, 0);
             this.rdoScanTrigTimer.Size = new System.Drawing.Size(170, 26);
             this.rdoScanTrigTimer.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.rdoScanTrigTimer.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
@@ -579,7 +603,7 @@
             // 
             // rdoScanTrigVisionUse
             // 
-            this.rdoScanTrigVisionUse.Location = new System.Drawing.Point(356, 206);
+            this.rdoScanTrigVisionUse.Location = new System.Drawing.Point(0, 0);
             this.rdoScanTrigVisionUse.Size = new System.Drawing.Size(82, 26);
             this.rdoScanTrigVisionUse.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.rdoScanTrigVisionUse.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
@@ -591,7 +615,7 @@
             // 
             // rdoScanTrigVisionSkip
             // 
-            this.rdoScanTrigVisionSkip.Location = new System.Drawing.Point(444, 206);
+            this.rdoScanTrigVisionSkip.Location = new System.Drawing.Point(88, 0);
             this.rdoScanTrigVisionSkip.Size = new System.Drawing.Size(82, 26);
             this.rdoScanTrigVisionSkip.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
             this.rdoScanTrigVisionSkip.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
@@ -646,6 +670,17 @@
             this.txtScanTrigLeadIn.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
             this.txtScanTrigLeadIn.Name = "txtScanTrigLeadIn";
             this.txtScanTrigLeadIn.TextChanged += new System.EventHandler(this.ScanTriggerInput_TextChanged);
+            //
+            // chkScanTrigCamInternal
+            //
+            this.chkScanTrigCamInternal.Location = new System.Drawing.Point(356, 364);
+            this.chkScanTrigCamInternal.Size = new System.Drawing.Size(170, 26);
+            this.chkScanTrigCamInternal.Font = new System.Drawing.Font("Malgun Gothic", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
+            this.chkScanTrigCamInternal.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
+            this.chkScanTrigCamInternal.BackColor = System.Drawing.Color.Transparent;
+            this.chkScanTrigCamInternal.Text = "CAM INTERNAL TRIG";
+            this.chkScanTrigCamInternal.Name = "chkScanTrigCamInternal";
+            this.chkScanTrigCamInternal.CheckedChanged += new System.EventHandler(this.chkScanTrigCamInternal_CheckedChanged);
             //
             // pnlGeometry
             // 
@@ -1776,6 +1811,8 @@
         #endregion
 
         private MMI.HmiCard pnlScanTrigger;
+        private System.Windows.Forms.Panel pnlScanTrigModeGroup;
+        private System.Windows.Forms.Panel pnlScanTrigVisionGroup;
         private System.Windows.Forms.RadioButton rdoScanTrigPeriodic;
         private System.Windows.Forms.RadioButton rdoScanTrigTimer;
         private System.Windows.Forms.Label lblcapScanTrig5;
@@ -1813,6 +1850,7 @@
         private System.Windows.Forms.TextBox txtScanTrigCycles;
         private System.Windows.Forms.Label lblcapScanTrigLeadIn;
         private System.Windows.Forms.TextBox txtScanTrigLeadIn;
+        private System.Windows.Forms.CheckBox chkScanTrigCamInternal;
         private MMI.HmiCard pnlGeometry;
         private System.Windows.Forms.Panel pnlGeometryView;
         private MMI.HmiCard pnlCounter;

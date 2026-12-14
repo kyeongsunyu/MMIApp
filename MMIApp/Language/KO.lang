@@ -679,3 +679,9 @@ Live: {0}|라이브: {0}
 Live mode refused: {0}|라이브 모드 설정 거부: {0}
 Lead-in: {0:N0} lines cut, image {1:N0} lines|앞 여유: {0:N0}줄 잘라냄, 영상 {1:N0}줄
 Lead-in (mm)|앞 여유 거리 (mm)
+Scan: camera internal trigger, start on the first pulse|스캔: 카메라 내부 트리거, 첫 펄스에서 시작
+The camera internal trigger could not be set up.|카메라 내부 트리거를 설정하지 못했습니다.
+camera internal trigger|카메라 내부 트리거
+The camera took {0} = {1:F1} Hz instead of {2:F1} Hz.|카메라가 {0} = {2:F1} Hz 대신 {1:F1} Hz를 받았습니다.
+camera {0} {1:F1} Hz|카메라 {0} {1:F1} Hz
+camera {0}={1:F1}: {2}|카메라 {0}={1:F1}: {2}

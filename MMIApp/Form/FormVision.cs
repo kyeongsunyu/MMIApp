@@ -724,7 +724,8 @@ namespace MMI
             if (fmt.Length > 0) sb.Append("\n").Append(CLanguage.Format("Last frame: {0}", fmt));
 
             bool bWarn = false;
-            if (grabber.IsLiveMode) sb.Append("\n").Append(CLanguage.Format("Live: {0}", CSystemConfig.VisionLiveCameraFeatures));
+            if (grabber.IsInternalScan) sb.Append("\n").Append(CLanguage.Text("Scan: camera internal trigger, start on the first pulse"));
+            else if (grabber.IsLiveMode) sb.Append("\n").Append(CLanguage.Format("Live: {0}", CSystemConfig.VisionLiveCameraFeatures));
             if (strLiveError.Length > 0) { sb.Append("\n").Append(strLiveError); bWarn = true; }
             if (link.Length > 0) sb.Append("\n").Append(link);
             if (strLinkError.Length > 0) { sb.Append("\n").Append(strLinkError); bWarn = true; }

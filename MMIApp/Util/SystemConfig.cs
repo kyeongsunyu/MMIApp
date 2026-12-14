@@ -79,6 +79,34 @@ namespace MMI
         public static string VisionLiveCameraFeatures = "TriggerMode=Off";
         public static string VisionLiveGrabberFeatures = "";
 
+        // Camera internal trigger (method A), for comparing against the
+        // external line trigger. The camera runs on its own line rate - the
+        // one SEQ works out for the recipe, speed / pitch - instead of taking
+        // a line per pulse, and the grabber starts keeping lines on the first
+        // trigger pulse of the block, which comes in on a Coaxlink input
+        // (wiring A: IIN11, External I/O pins 3 / 12). The grabber then closes
+        // the scan after ScanLength lines, as it always does.
+        //
+        //   INTERNAL TRIGGER          1 = this mode, 0 = external (default)
+        //   INTERNAL CAMERA FEATURES  camera (remote device), free run
+        //   INTERNAL LINE RATE FEATURE  the camera's line rate, in Hz
+        //   INTERNAL GRABBER FEATURES grabber: send the camera no triggers
+        //                             (NC) and start the scan on LIN1
+        //
+        // All of it is set for one scan and put back when the scan ends.
+        public static bool VisionInternalTrigger = false;
+        public static string VisionInternalCameraFeatures = "TriggerMode=Off";
+        public static string VisionInternalLineRateFeature = "AcquisitionLineRate";
+        public static string VisionInternalGrabberFeatures =
+            "CameraControlMethod=NC;LineInputToolSelector=LIN1;LineInputToolSource=IIN11;" +
+            "LineInputToolActivation=RisingEdge;StartOfScanTriggerSource=LIN1";
+
+        public static void SaveInternalTrigger()
+        {
+            CIniHelper ini = new CIniHelper(IniFile);
+            ini.WriteInteger("INTERNAL TRIGGER", VisionInternalTrigger ? 1 : 0, SectionVision);
+        }
+
         // Scan lead-in, mm. A TDI camera's first lines after the triggers
         // start carry what its stages gathered while it stood waiting (the
         // first 256 lines came out saturated, the next ~260 fading), not the
@@ -127,6 +155,10 @@ namespace MMI
             VisionScanLink = ReadInteger(ini, SectionVision, "SCAN LINK", VisionScanLink ? 1 : 0) != 0;
             VisionLiveCameraFeatures = ReadString(ini, SectionVision, "LIVE CAMERA FEATURES", VisionLiveCameraFeatures);
             VisionLiveGrabberFeatures = ReadString(ini, SectionVision, "LIVE GRABBER FEATURES", VisionLiveGrabberFeatures);
+            VisionInternalTrigger = ReadInteger(ini, SectionVision, "INTERNAL TRIGGER", VisionInternalTrigger ? 1 : 0) != 0;
+            VisionInternalCameraFeatures = ReadString(ini, SectionVision, "INTERNAL CAMERA FEATURES", VisionInternalCameraFeatures);
+            VisionInternalLineRateFeature = ReadString(ini, SectionVision, "INTERNAL LINE RATE FEATURE", VisionInternalLineRateFeature).Trim();
+            VisionInternalGrabberFeatures = ReadString(ini, SectionVision, "INTERNAL GRABBER FEATURES", VisionInternalGrabberFeatures);
             double dLead;
             if (double.TryParse(ReadString(ini, SectionVision, "SCAN LEAD IN MM",
                                            VisionScanLeadInMm.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)),

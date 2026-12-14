@@ -490,7 +490,7 @@ namespace MMI
         {
             public string Name;
             public string Value;
-            public bool OnInterface;
+            public int Module;      // 0 Device, 1 Interface, 2 Stream
         }
 
         private readonly System.Collections.Generic.List<GrabberOriginal> deviceOriginals =
@@ -505,30 +505,29 @@ namespace MMI
         // GENAPI_ERR_NODE_NOT_FOUND on LineInputToolSelector. So the feature
         // is looked for on the Device module first and then on the Interface
         // module, and the value it had is remembered with the module it came
-        // from. The Device module's error is the one reported when neither
-        // has it.
+        // from. The line scan controls (ScanLength, StartOfScanTriggerSource)
+        // sit on the Stream module on some firmware, so that is tried last.
+        // The Device module's error is the one reported when none has it.
         private GrabberOriginal ReadGrabberFeature(string strName)
         {
             try
             {
-                return new GrabberOriginal { Name = strName, Value = grabber.Device.Get<string>(strName), OnInterface = false };
+                return new GrabberOriginal { Name = strName, Value = grabber.Device.Get<string>(strName), Module = 0 };
             }
             catch (Exception exDevice)
             {
-                try
-                {
-                    return new GrabberOriginal { Name = strName, Value = grabber.Interface.Get<string>(strName), OnInterface = true };
-                }
-                catch (Exception)
-                {
-                    throw exDevice;
-                }
+                try { return new GrabberOriginal { Name = strName, Value = grabber.Interface.Get<string>(strName), Module = 1 }; }
+                catch (Exception) { }
+                try { return new GrabberOriginal { Name = strName, Value = grabber.Stream.Get<string>(strName), Module = 2 }; }
+                catch (Exception) { }
+                throw exDevice;
             }
         }
 
         private void WriteGrabberFeature(GrabberOriginal where, string strValue)
         {
-            if (where.OnInterface) grabber.Interface.Set<string>(where.Name, strValue);
+            if (where.Module == 1) grabber.Interface.Set<string>(where.Name, strValue);
+            else if (where.Module == 2) grabber.Stream.Set<string>(where.Name, strValue);
             else grabber.Device.Set<string>(where.Name, strValue);
         }
 
@@ -659,10 +658,74 @@ namespace MMI
             return true;
         }
 
+        // ---------------------------------------------------------------------
+        // camera internal trigger (method A)
+        //
+        // For one scan: the camera on its own line rate (free run), the
+        // grabber sending it no triggers and starting the scan on the first
+        // pulse at its input. Kept in the same lists as live mode, so it goes
+        // back by the same RestoreLiveFeatures - when the scan's acquisition
+        // ends (AcquisitionEnded), on a cancel, a disconnect and at exit. The
+        // line rate is a number, not a string, so it is kept on its own.
+        private string strLineRateFeature = "";
+        private double dOriginalLineRate;
+
+        public bool IsInternalScan { get; private set; }
+
+        public bool SetScanInternalTrigger(System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<string, string>> camera,
+                                           string strRateFeature, double dRateHz,
+                                           System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<string, string>> device,
+                                           out string strError)
+        {
+            strError = "";
+            if (grabber == null || bGrabbing) { strError = "grabber busy or closed"; return false; }
+            if (dRateHz <= 0.0) { strError = "no line rate from SEQ - SET the recipe first"; return false; }
+
+            if (!SetLiveFeatures(camera, device, out strError)) return false;
+
+            if (strRateFeature.Length > 0)
+            {
+                try
+                {
+                    double dWas = grabber.Remote.Get<double>(strRateFeature);
+                    grabber.Remote.Set<double>(strRateFeature, dRateHz);
+                    strLineRateFeature = strRateFeature;
+                    dOriginalLineRate = dWas;
+                    double dNow = grabber.Remote.Get<double>(strRateFeature);
+                    AddNote(CLanguage.Format("camera {0} {1:F1} Hz", strRateFeature, dNow));
+                    // A camera clamps a rate it cannot run at instead of
+                    // refusing it, and the pitch would then be wrong by that
+                    // much on every line.
+                    if (Math.Abs(dNow - dRateHz) > Math.Max(1.0, dRateHz * 0.001))
+                    {
+                        strError = CLanguage.Format("The camera took {0} = {1:F1} Hz instead of {2:F1} Hz.", strRateFeature, dNow, dRateHz);
+                        RestoreLiveFeatures();
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    strError = CLanguage.Format("camera {0}={1:F1}: {2}", strRateFeature, dRateHz, ex.Message);
+                    RestoreLiveFeatures();
+                    return false;
+                }
+            }
+            IsInternalScan = true;
+            AddNote(CLanguage.Text("camera internal trigger"));
+            return true;
+        }
+
         // The camera first, then the grabber, each last first.
         public void RestoreLiveFeatures()
         {
             if (grabber == null || bGrabbing) return;
+            IsInternalScan = false;
+            if (strLineRateFeature.Length > 0)
+            {
+                try { grabber.Remote.Set<double>(strLineRateFeature, dOriginalLineRate); }
+                catch (Exception ex) { SetError(CLanguage.Format("Could not put the camera's {0} back to {1}: {2}", strLineRateFeature, dOriginalLineRate, ex.Message)); }
+                strLineRateFeature = "";
+            }
             for (int i = liveRemoteOriginals.Count - 1; i >= 0; i--)
             {
                 try { grabber.Remote.Set<string>(liveRemoteOriginals[i].Key, liveRemoteOriginals[i].Value); }
