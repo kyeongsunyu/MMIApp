@@ -484,9 +484,101 @@ namespace MMI
         // ---------------------------------------------------------------------
         // scan link (grabber side only)
 
-        private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> deviceOriginals =
-            new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>();
+        // A grabber feature as it was before the program changed it, and the
+        // module it lives on.
+        private sealed class GrabberOriginal
+        {
+            public string Name;
+            public string Value;
+            public bool OnInterface;
+        }
+
+        private readonly System.Collections.Generic.List<GrabberOriginal> deviceOriginals =
+            new System.Collections.Generic.List<GrabberOriginal>();
         private long nOriginalBufferHeight = -1;
+
+        // A grabber feature lives on the Device module (camera and cycle
+        // control: CameraControlMethod, CycleTriggerSource, ...) or on the
+        // Interface module, which the board's I/O belongs to (I/O Toolbox:
+        // LineInputToolSelector, LineInputToolSource, ...). Writing every
+        // wiring feature to the Device module got wiring A refused with
+        // GENAPI_ERR_NODE_NOT_FOUND on LineInputToolSelector. So the feature
+        // is looked for on the Device module first and then on the Interface
+        // module, and the value it had is remembered with the module it came
+        // from. The Device module's error is the one reported when neither
+        // has it.
+        private GrabberOriginal ReadGrabberFeature(string strName)
+        {
+            try
+            {
+                return new GrabberOriginal { Name = strName, Value = grabber.Device.Get<string>(strName), OnInterface = false };
+            }
+            catch (Exception exDevice)
+            {
+                try
+                {
+                    return new GrabberOriginal { Name = strName, Value = grabber.Interface.Get<string>(strName), OnInterface = true };
+                }
+                catch (Exception)
+                {
+                    throw exDevice;
+                }
+            }
+        }
+
+        private void WriteGrabberFeature(GrabberOriginal where, string strValue)
+        {
+            if (where.OnInterface) grabber.Interface.Set<string>(where.Name, strValue);
+            else grabber.Device.Set<string>(where.Name, strValue);
+        }
+
+        // Back to the remembered values, last first; each one tried on its own.
+        private void RestoreGrabberFeatures(System.Collections.Generic.List<GrabberOriginal> originals)
+        {
+            for (int i = originals.Count - 1; i >= 0; i--)
+            {
+                try { WriteGrabberFeature(originals[i], originals[i].Value); } catch (Exception) { }
+            }
+            originals.Clear();
+        }
+
+        // Applies "Feature=Value" pairs in order, remembering each feature's
+        // first value in originals. On a refusal everything this call changed
+        // is put back at once, so a half applied wiring is never left on the
+        // board: wiring A refused after CameraControlMethod=RC used to leave
+        // the grabber in RC, and nothing restored it when the link went off.
+        private bool ApplyGrabberFeatures(System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<string, string>> features,
+                                          System.Collections.Generic.List<GrabberOriginal> originals,
+                                          out string strError)
+        {
+            strError = "";
+            int nBefore = originals.Count;
+            var changedHere = new System.Collections.Generic.List<GrabberOriginal>();
+
+            foreach (var f in features)
+            {
+                try
+                {
+                    GrabberOriginal where = originals.Find(o => o.Name == f.Key);
+                    if (where == null)
+                    {
+                        where = ReadGrabberFeature(f.Key);
+                        originals.Add(where);
+                        changedHere.Add(where);
+                    }
+                    WriteGrabberFeature(where, f.Value);
+                }
+                catch (Exception ex)
+                {
+                    strError = string.Format("{0}={1}: {2}", f.Key, f.Value, ex.Message);
+                    // only what this call added; anything set before it stays
+                    RestoreGrabberFeatures(changedHere);
+                    originals.RemoveRange(nBefore, originals.Count - nBefore);
+                    return false;
+                }
+            }
+            return true;
+        }
 
         public bool IsScanBuffer { get; private set; }
 
@@ -503,30 +595,16 @@ namespace MMI
             get { return (IsScanBuffer && nScanBufferLines > 0) ? nScanBufferLines : CameraHeight; }
         }
 
-        // Grabber (Device module) features for the trigger wiring, as
-        // "Feature=Value" pairs applied in order. The value each one had first
-        // is remembered for RestoreDeviceFeatures. The camera is not written.
+        // Grabber features for the trigger wiring (Device or Interface module,
+        // see ReadGrabberFeature), as "Feature=Value" pairs applied in order.
+        // The value each one had first is remembered for RestoreDeviceFeatures;
+        // a refusal puts back what this call changed. The camera is not written.
         public bool SetDeviceFeatures(System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<string, string>> features,
                                       out string strError)
         {
             strError = "";
             if (grabber == null || bGrabbing) { strError = "grabber busy or closed"; return false; }
-
-            foreach (var f in features)
-            {
-                try
-                {
-                    if (!deviceOriginals.Exists(o => o.Key == f.Key))
-                        deviceOriginals.Add(new System.Collections.Generic.KeyValuePair<string, string>(f.Key, grabber.Device.Get<string>(f.Key)));
-                    grabber.Device.Set<string>(f.Key, f.Value);
-                }
-                catch (Exception ex)
-                {
-                    strError = string.Format("{0}={1}: {2}", f.Key, f.Value, ex.Message);
-                    return false;
-                }
-            }
-            return true;
+            return ApplyGrabberFeatures(features, deviceOriginals, out strError);
         }
 
         // ---------------------------------------------------------------------
@@ -544,8 +622,8 @@ namespace MMI
         // refuse a trigger change with its acquisition running.
         private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> liveRemoteOriginals =
             new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>();
-        private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> liveDeviceOriginals =
-            new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>();
+        private readonly System.Collections.Generic.List<GrabberOriginal> liveDeviceOriginals =
+            new System.Collections.Generic.List<GrabberOriginal>();
 
         public bool IsLiveMode { get { return liveRemoteOriginals.Count > 0 || liveDeviceOriginals.Count > 0; } }
 
@@ -556,20 +634,12 @@ namespace MMI
             strError = "";
             if (grabber == null || bGrabbing) { strError = "grabber busy or closed"; return false; }
 
-            foreach (var f in device)
+            string strGrabberError;
+            if (!ApplyGrabberFeatures(device, liveDeviceOriginals, out strGrabberError))
             {
-                try
-                {
-                    if (!liveDeviceOriginals.Exists(o => o.Key == f.Key))
-                        liveDeviceOriginals.Add(new System.Collections.Generic.KeyValuePair<string, string>(f.Key, grabber.Device.Get<string>(f.Key)));
-                    grabber.Device.Set<string>(f.Key, f.Value);
-                }
-                catch (Exception ex)
-                {
-                    strError = CLanguage.Format("grabber {0}={1}: {2}", f.Key, f.Value, ex.Message);
-                    RestoreLiveFeatures();
-                    return false;
-                }
+                strError = "grabber " + strGrabberError;
+                RestoreLiveFeatures();
+                return false;
             }
             foreach (var f in camera)
             {
@@ -599,22 +669,15 @@ namespace MMI
                 catch (Exception ex) { SetError(CLanguage.Format("Could not put the camera's {0} back to {1}: {2}", liveRemoteOriginals[i].Key, liveRemoteOriginals[i].Value, ex.Message)); }
             }
             liveRemoteOriginals.Clear();
-            for (int i = liveDeviceOriginals.Count - 1; i >= 0; i--)
-            {
-                try { grabber.Device.Set<string>(liveDeviceOriginals[i].Key, liveDeviceOriginals[i].Value); } catch (Exception) { }
-            }
-            liveDeviceOriginals.Clear();
+            RestoreGrabberFeatures(liveDeviceOriginals);
         }
 
-        // Back to what the grabber had before SetDeviceFeatures, last first.
+        // Back to what the grabber had before SetDeviceFeatures, last first,
+        // each on the module it was read from.
         public void RestoreDeviceFeatures()
         {
             if (grabber == null || bGrabbing) return;
-            for (int i = deviceOriginals.Count - 1; i >= 0; i--)
-            {
-                try { grabber.Device.Set<string>(deviceOriginals[i].Key, deviceOriginals[i].Value); } catch (Exception) { }
-            }
-            deviceOriginals.Clear();
+            RestoreGrabberFeatures(deviceOriginals);
         }
 
         // What the scan setup did to the grabber, one entry per feature, for
