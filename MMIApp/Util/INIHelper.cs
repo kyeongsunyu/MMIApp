@@ -46,8 +46,11 @@ namespace MMI
 
         public string ReadString(string Key, string Section = null)
         {
-            var RetVal = new StringBuilder(255);
-            GetPrivateProfileString(Section ?? EXE, Key, "", RetVal, 255, Path);
+            // 4096, not 255: a longer value (a grabber feature list, for one)
+            // came back cut at 254 characters without a word.
+            const int nSize = 4096;
+            var RetVal = new StringBuilder(nSize);
+            GetPrivateProfileString(Section ?? EXE, Key, "", RetVal, nSize, Path);
             return RetVal.ToString();
         }
 
