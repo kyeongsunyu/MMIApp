@@ -66,6 +66,23 @@ namespace MMI
         // Lead-in lines to cut off the top of this scan, and how many were.
         private int nScanSkipLines;
         private int nScanCutLines;
+        // The grabber's event counters when this scan was armed.
+        private System.Collections.Generic.Dictionary<string, long> scanCountersBefore;
+
+        // What the grabber counted during this scan - pulses at its input,
+        // triggers sent to the camera, scans started - as one status line.
+        // Read after the acquisition has stopped. A scan with no image shows
+        // whether the pulses arrived and whether anything reached the camera.
+        private string ScanCounterNote()
+        {
+            if (grabber == null || scanCountersBefore == null) return "";
+            string s = VisionGrabber.EventCounterChanges(scanCountersBefore, grabber.ReadEventCounters());
+            scanCountersBefore = null;
+            // in the log too: the status line is gone with the next scan
+            CThreadMMILog.GetInstance.AddMMILog("[VISION] scan " + (CSystemConfig.VisionInternalTrigger ? "internal" : "external")
+                           + ", wiring " + CSystemConfig.VisionWiring + ", grabber events: " + (s.Length > 0 ? s : "-"));
+            return s.Length > 0 ? "\n" + CLanguage.Format("Grabber events: {0}", s) : "";
+        }
         private int nScanFinishTick;
         private string strScanResult = "";
         private bool bScanWarn;
@@ -274,6 +291,10 @@ namespace MMI
                 }
             }
 
+            // The grabber's event counters as the scan is armed, to tell
+            // afterwards how far the lines got (see ScanCounterNote).
+            scanCountersBefore = grabber.ReadEventCounters();
+
             if (!grabber.Start(1))
             {
                 grabber.RestoreLiveFeatures();
@@ -384,7 +405,7 @@ namespace MMI
             {
                 bScanArmed = false;
                 if (grabber != null && grabber.IsGrabbing) grabber.Stop();
-                strScanResult = CLanguage.Text("Scan: aborted by SEQ");
+                strScanResult = CLanguage.Text("Scan: aborted by SEQ") + ScanCounterNote();
                 bScanWarn = true;
                 ShowStatus();
                 UpdateButtons();
@@ -449,6 +470,7 @@ namespace MMI
                           + (bScanWarn ? "  " + CLanguage.Text("MISMATCH") : "  OK");
             if (nScanCutLines > 0)
                 strScanResult += "\n" + CLanguage.Format("Lead-in: {0:N0} lines cut, image {1:N0} lines", nScanCutLines, nScanReceivedLines - nScanCutLines);
+            strScanResult += ScanCounterNote();
 
             // Where it went. ScanFrameArrived computed this path, saved to it
             // and dropped it, so the one thing the operator wants at the end of
@@ -474,7 +496,8 @@ namespace MMI
             bScanArmed = false;
             if (grabber != null && grabber.IsGrabbing) grabber.Stop();
             strScanResult = CLanguage.Format("Scan: no image. Fewer lines than {0:N0} arrived (triggers {1}). Check the trigger wiring and the camera trigger setting.",
-                                             nScanLines, nScanTriggers < 0 ? "-" : nScanTriggers.ToString("N0"));
+                                             nScanLines, nScanTriggers < 0 ? "-" : nScanTriggers.ToString("N0"))
+                          + ScanCounterNote();
             bScanWarn = true;
             UpdateButtons();
             ShowStatus();

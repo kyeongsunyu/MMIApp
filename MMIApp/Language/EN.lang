@@ -685,3 +685,5 @@ camera internal trigger|camera internal trigger
 The camera took {0} = {1:F1} Hz instead of {2:F1} Hz.|The camera took {0} = {1:F1} Hz instead of {2:F1} Hz.
 camera {0} {1:F1} Hz|camera {0} {1:F1} Hz
 camera {0}={1:F1}: {2}|camera {0}={1:F1}: {2}
+Grabber events: {0}|Grabber events: {0}
+no grabber event counted|no grabber event counted

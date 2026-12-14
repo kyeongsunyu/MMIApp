@@ -659,6 +659,76 @@ namespace MMI
         }
 
         // ---------------------------------------------------------------------
+        // event counters
+        //
+        // A scan that comes back short says only "no image": the buffer never
+        // filled, and nothing told how far it got - so a camera that took no
+        // trigger at all and an input too slow for the line rate looked the
+        // same. The Coaxlink counts its events (pulses at an I/O Toolbox
+        // input, triggers sent to the camera, scans started, cycles lost...)
+        // behind EventSelector / EventCount on each module. The names are not
+        // assumed: whatever EventSelector lists on this board is read, before
+        // and after a scan, and the difference says where the lines stopped.
+        public System.Collections.Generic.Dictionary<string, long> ReadEventCounters()
+        {
+            var d = new System.Collections.Generic.Dictionary<string, long>();
+            if (grabber == null) return d;
+            ReadModuleCounters("Device", d,
+                f => grabber.Device.Available(f), f => grabber.Device.EnumEntries(f, true),
+                f => grabber.Device.Get<string>(f), (f, v) => grabber.Device.Set<string>(f, v),
+                f => grabber.Device.Get<long>(f));
+            ReadModuleCounters("Interface", d,
+                f => grabber.Interface.Available(f), f => grabber.Interface.EnumEntries(f, true),
+                f => grabber.Interface.Get<string>(f), (f, v) => grabber.Interface.Set<string>(f, v),
+                f => grabber.Interface.Get<long>(f));
+            ReadModuleCounters("Stream", d,
+                f => grabber.Stream.Available(f), f => grabber.Stream.EnumEntries(f, true),
+                f => grabber.Stream.Get<string>(f), (f, v) => grabber.Stream.Set<string>(f, v),
+                f => grabber.Stream.Get<long>(f));
+            return d;
+        }
+
+        private static void ReadModuleCounters(string strModule, System.Collections.Generic.Dictionary<string, long> d,
+                                               Func<string, bool> available, Func<string, string[]> entries,
+                                               Func<string, string> getString, Action<string, string> setString,
+                                               Func<string, long> getLong)
+        {
+            try
+            {
+                if (!available("EventSelector") || !available("EventCount")) return;
+                string strWas = getString("EventSelector");
+                foreach (string e in entries("EventSelector"))
+                {
+                    try
+                    {
+                        setString("EventSelector", e);
+                        d[strModule + "." + e] = getLong("EventCount");
+                    }
+                    catch (Exception) { }
+                }
+                try { setString("EventSelector", strWas); } catch (Exception) { }
+            }
+            catch (Exception) { }
+        }
+
+        // The counters that moved between two readings, as "Module.Event +n",
+        // or "" when there is nothing to compare.
+        public static string EventCounterChanges(System.Collections.Generic.Dictionary<string, long> before,
+                                                 System.Collections.Generic.Dictionary<string, long> after)
+        {
+            if (before == null || after == null || after.Count == 0) return "";
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var kv in after)
+            {
+                long nWas;
+                if (!before.TryGetValue(kv.Key, out nWas)) continue;
+                long nDelta = kv.Value - nWas;
+                if (nDelta != 0) parts.Add(string.Format("{0} {1:+#,0;-#,0}", kv.Key, nDelta));
+            }
+            return parts.Count > 0 ? string.Join(", ", parts) : CLanguage.Text("no grabber event counted");
+        }
+
+        // ---------------------------------------------------------------------
         // camera internal trigger (method A)
         //
         // For one scan: the camera on its own line rate (free run), the
