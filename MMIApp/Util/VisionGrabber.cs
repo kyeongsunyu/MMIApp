@@ -115,6 +115,8 @@ namespace MMI
                 return null;
             }
 
+            v.ClearLeftoverScan();
+
             try
             {
                 v.grabber.ReallocBuffers((ulong)v.BufferCount, 0);
@@ -497,6 +499,47 @@ namespace MMI
             new System.Collections.Generic.List<GrabberOriginal>();
         private long nOriginalBufferHeight = -1;
 
+        // The board keeps BufferHeight and ScanLength after the program ends.
+        // A run that ended with a scan's buffer still set (the program closed
+        // or stopped before RestoreBuffer could run) left them at the scan's
+        // ~25,000 lines, and the next run took those for the originals: every
+        // GRAB then came as a 25,000 line frame of one line repeated, and no
+        // restore could bring the 256 line live frame back. A value that big
+        // is a scan's, never a live frame's, so it is put back to what the
+        // board had before any scan: BufferHeight 256, ScanLength 512.
+        private const long MaxLiveLines = 4096;
+        private const long LiveBufferHeight = 256;
+        private const long LiveScanLength = 512;
+
+        // What ClearLeftoverScan found and put back, for the log; empty if
+        // nothing was left over.
+        public string OpenNote { get; private set; } = "";
+
+        private void ClearLeftoverScan()
+        {
+            string strWhy;
+            long n;
+            if (TryGetLong("stream", "BufferHeight", out n) && n > MaxLiveLines)
+            {
+                if (TrySetLong("stream", "BufferHeight", LiveBufferHeight, out strWhy))
+                    OpenNote += string.Format("BufferHeight {0} left by an earlier scan, set back to {1}. ", n, LiveBufferHeight);
+                else
+                    OpenNote += string.Format("BufferHeight {0} left by an earlier scan, could not be set back: {1} ", n, strWhy);
+            }
+            foreach (string m in new[] { "stream", "device" })
+            {
+                if (!TryGetLong(m, "ScanLength", out n)) continue;
+                if (n > MaxLiveLines)
+                {
+                    if (TrySetLong(m, "ScanLength", LiveScanLength, out strWhy))
+                        OpenNote += string.Format("ScanLength {0} left by an earlier scan, set back to {1}.", n, LiveScanLength);
+                    else
+                        OpenNote += string.Format("ScanLength {0} left by an earlier scan, could not be set back: {1}", n, strWhy);
+                }
+                break;
+            }
+        }
+
         // A grabber feature lives on the Device module (camera and cycle
         // control: CameraControlMethod, CycleTriggerSource, ...) or on the
         // Interface module, which the board's I/O belongs to (I/O Toolbox:
@@ -878,7 +921,7 @@ namespace MMI
                 return false;
             }
 
-            if (nOriginalScanLength < 0) { nOriginalScanLength = nWas; strScanLengthModule = strModule; }
+            if (nOriginalScanLength < 0) { nOriginalScanLength = nWas > MaxLiveLines ? LiveScanLength : nWas; strScanLengthModule = strModule; }
 
             long nNow;
             if (TryGetLong(strModule, "ScanLength", out nNow) && nNow != nLines)
@@ -940,7 +983,11 @@ namespace MMI
 
             try
             {
-                if (nOriginalBufferHeight < 0) nOriginalBufferHeight = grabber.Stream.Get<long>("BufferHeight");
+                if (nOriginalBufferHeight < 0)
+                {
+                    nOriginalBufferHeight = grabber.Stream.Get<long>("BufferHeight");
+                    if (nOriginalBufferHeight > MaxLiveLines) nOriginalBufferHeight = LiveBufferHeight;
+                }
                 grabber.Stream.Set<long>("BufferHeight", nLines);
                 grabber.ReallocBuffers(2, 0);
                 nScanBufferLines = nLines;

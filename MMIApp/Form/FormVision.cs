@@ -222,6 +222,8 @@ namespace MMI
                 string strError;
                 grabber = OpenGrabber(out strError);
                 strOpenError = grabber == null ? strError : "";
+                if (grabber != null && grabber.OpenNote.Length > 0)
+                    CThreadMMILog.GetInstance.AddMMILog("[VISION] " + grabber.OpenNote);
             }
             catch (Exception ex) when (ex is FileNotFoundException || ex is TypeLoadException || ex is BadImageFormatException)
             {
