@@ -691,3 +691,5 @@ Rotation: not measured (no straight edges)|회전각: 측정 불가 (곧은 모�
 Rotation: sensor vs motion {0:+0.00;-0.00}° (±{1:0.00}°), target vs motion {2:+0.00;-0.00}°|회전각: 센서-이동 방향 {0:+0.00;-0.00}° (±{1:0.00}°), 타겟-이동 방향 {2:+0.00;-0.00}°
 Not saved. SAVE BMP saves the image.|저장 안 됨. SAVE BMP를 누르면 저장합니다.
 Saved: {0}|저장됨: {0}
+Focus: not measured (too few sharp edges)|초점: 측정 불가 (선명한 모서리 부족)
+Focus: best X {0} ({1}→{2}), width L/C/R {3:0}/{4:0}/{5:0} px|초점: 최적 X {0} (시작→끝 {1}→{2}), 폭 좌/중/우 {3:0}/{4:0}/{5:0} px

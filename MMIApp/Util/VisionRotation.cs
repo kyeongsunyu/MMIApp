@@ -84,6 +84,36 @@ namespace MMI
             return r;
         }
 
+        // One edge followed down a band: its centre, its dx/dy and the rows it
+        // was followed over. VisionFocus measures the edge's width along it.
+        internal class EdgeLine
+        {
+            public double X, Y, Slope;
+            public int Y0, Rows;
+        }
+
+        // The clean vertical edges in bands of Band rows taken every step rows.
+        internal static List<EdgeLine> VerticalEdges(byte[] px, int w, int h, int step)
+        {
+            List<EdgeLine> v = new List<EdgeLine>();
+            if (px == null || w < 4 * Half || h < Band || px.Length < (long)w * h) return v;
+            object lk = new object();
+            int n = Math.Max(1, (h - Band) / step + 1);
+            Parallel.For(0, n, i =>
+            {
+                List<EdgeLine> s = Edges(px, w, i * step, Band);
+                lock (lk) v.AddRange(s);
+            });
+            return v;
+        }
+
+        private static List<double> Slopes(byte[] d, int w, int y0, int bh)
+        {
+            List<double> o = new List<double>();
+            foreach (EdgeLine e in Edges(d, w, y0, bh)) o.Add(e.Slope);
+            return o;
+        }
+
         private static double Sq(double x) { return x * x; }
 
         private static double Median(List<double> a)
@@ -122,10 +152,10 @@ namespace MMI
         }
 
         // Every clean edge in the band: flat, unsaturated levels either side
-        // and no neighbour within Half pixels. Returns dx/dy of each.
-        private static List<double> Slopes(byte[] d, int w, int y0, int bh)
+        // and no neighbour within Half pixels, each followed down the band.
+        private static List<EdgeLine> Edges(byte[] d, int w, int y0, int bh)
         {
-            List<double> o = new List<double>();
+            List<EdgeLine> o = new List<EdgeLine>();
             double[] p = Row(d, w, y0 + bh / 2 - 8, 16, 0, w - 1);
             for (int x = Half + 20; x < w - Half - 20; x++)
             {
@@ -144,8 +174,8 @@ namespace MMI
                 }
                 if (va > 0.06 * Math.Abs(dd) + 1 || vb > 0.06 * Math.Abs(dd) + 1) continue;
 
-                double sl;
-                if (Follow(d, w, x, y0, bh, out sl)) o.Add(sl);
+                EdgeLine e;
+                if (Follow(d, w, x, y0, bh, out e)) o.Add(e);
                 x += Half;
             }
             return o;
@@ -153,9 +183,10 @@ namespace MMI
 
         // The edge's centre in each Sub rows of the band, from the middle
         // outward, and the straight line through them.
-        private static bool Follow(byte[] d, int w, int xc, int y0, int bh, out double slope)
+        private static bool Follow(byte[] d, int w, int xc, int y0, int bh, out EdgeLine line)
         {
-            slope = 0;
+            line = null;
+            double slope;
             int nb = bh / Sub;
             List<double> ys = new List<double>(), xs = new List<double>();
             foreach (int dir in new[] { 1, -1 })
@@ -187,7 +218,9 @@ namespace MMI
             slope = sxy / syy;
             double rr = 0;
             for (int k = 0; k < ys.Count; k++) { double q = xs[k] - mx - slope * (ys[k] - my); rr += q * q; }
-            return Math.Sqrt(rr / ys.Count) <= 1.2;
+            if (Math.Sqrt(rr / ys.Count) > 1.2) return false;
+            line = new EdgeLine { X = mx, Y = my, Slope = slope, Y0 = y0, Rows = bh };
+            return true;
         }
     }
 }

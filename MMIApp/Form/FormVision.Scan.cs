@@ -115,6 +115,47 @@ namespace MMI
                                            r.SensorVsMotionDeg, r.SpreadDeg, r.TargetVsMotionDeg);
         }
 
+        // Where across the sensor the scan is sharp (see VisionFocus), as one
+        // short status line and one log line with the widths per 1024 columns.
+        // Levelled when the column in focus is near the middle (8,192) and it
+        // stays there from the scan's start to its end.
+        private string FocusNote()
+        {
+            if (!imgView.HasImage) return "";
+            VisionFocus.Result r;
+            try
+            {
+                r = VisionFocus.Measure(imgView.Pixels, imgView.ImageWidth, imgView.ImageHeight);
+            }
+            catch (Exception ex)
+            {
+                CThreadMMILog.GetInstance.AddMMILog("[VISION] focus not measured: " + ex.Message);
+                return "";
+            }
+
+            if (!r.Ok)
+            {
+                CThreadMMILog.GetInstance.AddMMILog(string.Format("[VISION] focus not measured, edges {0} cells {1}, width per 1024 px: {2}",
+                                                                  r.Edges, r.Cells, r.Profile));
+                return "\n" + CLanguage.Text("Focus: not measured (too few sharp edges)");
+            }
+
+            System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+            CThreadMMILog.GetInstance.AddMMILog(string.Format(inv,
+                "[VISION] focus: best x {0} (scan start {1}, end {2}), edge width left {3:0.0} centre {4:0.0} right {5:0.0} px, min {6:0.0}, "
+              + "tilt {7:+0.0;-0.0} bow {8:+0.0;-0.0} along scan {9:+0.0;-0.0} px (rms {10:0.00}), edges {11} cells {12}, width per 1024 px: {13}",
+                FocusX(r.BestX), FocusX(r.BestXStart), FocusX(r.BestXEnd), r.WidthLeft, r.WidthCentre, r.WidthRight, r.MinWidth,
+                r.Tilt, r.Bow, r.ScanTilt, r.Rms, r.Edges, r.Cells, r.Profile));
+            return "\n" + CLanguage.Format("Focus: best X {0} ({1}→{2}), width L/C/R {3:0}/{4:0}/{5:0} px",
+                                           FocusX(r.BestX), FocusX(r.BestXStart), FocusX(r.BestXEnd), r.WidthLeft, r.WidthCentre, r.WidthRight);
+        }
+
+        // A column for the focus line; "-" when focus is outside the image.
+        private static string FocusX(double x)
+        {
+            return double.IsNaN(x) ? "-" : x.ToString("N0");
+        }
+
         private int nScanFinishTick;
         private string strScanResult = "";
         private bool bScanWarn;
@@ -509,10 +550,11 @@ namespace MMI
                           + (bScanWarn ? "  " + CLanguage.Text("MISMATCH") : "  OK");
 
             // Most wanted first: the status block is a fixed height and the
-            // end of a long note is cut off. The rotation and where the image
-            // went come straight after the verdict; the grabber's event counts,
+            // end of a long note is cut off. The rotation, the focus and where
+            // the image went come straight after the verdict; the grabber's event counts,
             // the longest and also in the log, go last.
             strScanResult += RotationNote();
+            strScanResult += FocusNote();
 
             // The image is on the screen only; SAVE BMP keeps it, and this line
             // then says where it went (see ScanImageSaved).
