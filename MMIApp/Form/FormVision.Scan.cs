@@ -83,6 +83,38 @@ namespace MMI
                            + ", wiring " + CSystemConfig.VisionWiring + ", grabber events: " + (s.Length > 0 ? s : "-"));
             return s.Length > 0 ? "\n" + CLanguage.Format("Grabber events: {0}", s) : "";
         }
+        // The camera's angle to the motion, from the scan just taken (see
+        // VisionRotation), as one status line and one log line. It is what
+        // the camera is turned by until the TDI blur goes: the target need not
+        // be lined up. A scan with no clean straight edges says so instead.
+        private string RotationNote()
+        {
+            if (!imgView.HasImage) return "";
+            VisionRotation.Result r;
+            try
+            {
+                r = VisionRotation.Measure(imgView.Pixels, imgView.ImageWidth, imgView.ImageHeight);
+            }
+            catch (Exception ex)
+            {
+                CThreadMMILog.GetInstance.AddMMILog("[VISION] rotation not measured: " + ex.Message);
+                return "";
+            }
+
+            if (!r.Ok)
+            {
+                CThreadMMILog.GetInstance.AddMMILog(string.Format("[VISION] rotation not measured, edges vertical {0} horizontal {1}",
+                                                                  r.VerticalEdges, r.HorizontalEdges));
+                return "\n" + CLanguage.Text("Rotation: not measured (no straight edges)");
+            }
+
+            CThreadMMILog.GetInstance.AddMMILog(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[VISION] rotation: sensor vs motion {0:+0.000;-0.000} deg (+/-{1:0.000}), target vs motion {2:+0.000;-0.000} deg, edges vertical {3} horizontal {4}",
+                r.SensorVsMotionDeg, r.SpreadDeg, r.TargetVsMotionDeg, r.VerticalEdges, r.HorizontalEdges));
+            return "\n" + CLanguage.Format("Rotation: sensor vs motion {0:+0.00;-0.00}° (±{1:0.00}°), target vs motion {2:+0.00;-0.00}°",
+                                           r.SensorVsMotionDeg, r.SpreadDeg, r.TargetVsMotionDeg);
+        }
+
         private int nScanFinishTick;
         private string strScanResult = "";
         private bool bScanWarn;
@@ -471,6 +503,7 @@ namespace MMI
             if (nScanCutLines > 0)
                 strScanResult += "\n" + CLanguage.Format("Lead-in: {0:N0} lines cut, image {1:N0} lines", nScanCutLines, nScanReceivedLines - nScanCutLines);
             strScanResult += ScanCounterNote();
+            strScanResult += RotationNote();
 
             // Where it went. ScanFrameArrived computed this path, saved to it
             // and dropped it, so the one thing the operator wants at the end of
