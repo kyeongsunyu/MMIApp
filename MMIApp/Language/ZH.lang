@@ -689,3 +689,5 @@ Grabber events: {0}|Grabber events: {0}
 no grabber event counted|no grabber event counted
 Rotation: not measured (no straight edges)|Rotation: not measured (no straight edges)
 Rotation: sensor vs motion {0:+0.00;-0.00}° (±{1:0.00}°), target vs motion {2:+0.00;-0.00}°|Rotation: sensor vs motion {0:+0.00;-0.00}° (±{1:0.00}°), target vs motion {2:+0.00;-0.00}°
+Not saved. SAVE BMP saves the image.|Not saved. SAVE BMP saves the image.
+Saved: {0}|Saved: {0}

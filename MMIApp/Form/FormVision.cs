@@ -370,6 +370,8 @@ namespace MMI
         private void StartAcquisition(int nFrames)
         {
             if (grabber == null || grabber.IsGrabbing) return;
+            // the scan image on the screen is about to be replaced
+            strLastScanFile = "";
             // a GRAB or SNAP of its own takes frames, not a scan's worth of lines
             grabber.RestoreBuffer();
 
@@ -537,6 +539,7 @@ namespace MMI
 
             imgView.Clear();
             frame = new byte[0];
+            strLastScanFile = "";
             strImageSource = "";
             lblPixel.Text = "";
             profileView.SetLine(null);
@@ -565,6 +568,7 @@ namespace MMI
                     int w, h;
                     byte[] data = VisionAnalysis.LoadGrey(dlg.FileName, out w, out h);
                     frame = data;
+                    strLastScanFile = "";
                     imgView.Live = false;
                     imgView.SetImage(frame, w, h);
                     imgView.FitToWindow();
@@ -586,19 +590,36 @@ namespace MMI
             if (!imgView.HasImage) return;
             if (grabber != null && grabber.IsGrabbing) Freeze();
 
+            // A scan image on the screen is offered under the scan's own name in
+            // the day's scan folder, where scans used to be saved by themselves.
+            bool bScan = strLastScanFile.Length > 0;
             using (SaveFileDialog dlg = new SaveFileDialog())
             {
                 dlg.Filter = "Bitmap (*.bmp)|*.bmp";
-                dlg.InitialDirectory = ImageFolder();
-                dlg.FileName = "VISION_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".bmp";
+                if (bScan)
+                {
+                    string dir = Path.GetDirectoryName(strLastScanFile);
+                    try { Directory.CreateDirectory(dir); } catch (Exception) { }
+                    dlg.InitialDirectory = dir;
+                    dlg.FileName = Path.GetFileName(strLastScanFile);
+                }
+                else
+                {
+                    dlg.InitialDirectory = ImageFolder();
+                    dlg.FileName = "VISION_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".bmp";
+                }
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
                 try
                 {
+                    Cursor = Cursors.WaitCursor;
                     imgView.SaveBmp(dlg.FileName);
+                    Cursor = Cursors.Default;
+                    if (bScan) ScanImageSaved(dlg.FileName);
                 }
                 catch (Exception ex)
                 {
+                    Cursor = Cursors.Default;
                     MessageBox.Show(CLanguage.Text("The image could not be saved.") + "\n" + ex.Message, Text,
                                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }

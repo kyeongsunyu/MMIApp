@@ -24,7 +24,7 @@ namespace MMI
     //                   start position, waits for that ready (WAIT VISION) and
     //                   only then arms the trigger, so no line is lost.
     //   the scan        every trigger pulse is one line; the full buffer is
-    //                   the image. It is shown, analysed and saved as BMP.
+    //                   the image. It is shown and analysed; SAVE BMP saves it.
     //   DONE / ABORTED  ScanFinished compares SEQ's trigger count, the lines
     //                   expected and the lines received.
     //
@@ -118,7 +118,20 @@ namespace MMI
         private int nScanFinishTick;
         private string strScanResult = "";
         private bool bScanWarn;
+        // The name SAVE BMP offers for the scan image on the screen; empty once
+        // another image replaces it.
         private string strLastScanFile = "";
+        private const string ScanNotSavedText = "Not saved. SAVE BMP saves the image.";
+
+        // SAVE BMP wrote the scan image: the status line says where.
+        private void ScanImageSaved(string path)
+        {
+            string note = CLanguage.Text(ScanNotSavedText);
+            string saved = CLanguage.Format("Saved: {0}", path);
+            strScanResult = strScanResult.Contains(note) ? strScanResult.Replace(note, saved) : strScanResult + "\n" + saved;
+            CThreadMMILog.GetInstance.AddMMILog("[VISION] scan image saved: " + path);
+            ShowStatus();
+        }
 
         private Timer tmrLink;
 
@@ -265,6 +278,7 @@ namespace MMI
         public bool PrepareForScan(int nLines, int nSkipLines, double dLineRateHz, out string strError)
         {
             strError = "";
+            strLastScanFile = "";
             nScanSkipLines = (nSkipLines > 0 && nSkipLines < nLines) ? nSkipLines : 0;
             if (!ScanLinkOn) return true;
 
@@ -472,21 +486,14 @@ namespace MMI
                 nScanCutLines = nScanSkipLines;
             }
 
-            try
-            {
-                string folder = Path.Combine(ImageFolder(), "Scan", DateTime.Now.ToString("yyyyMMdd"));
-                Directory.CreateDirectory(folder);
-                string recipe = "";
-                try { recipe = CRecipeCtl.CurMaterialRcp.Material_NAME ?? ""; } catch (Exception) { }
-                foreach (char c in Path.GetInvalidFileNameChars()) recipe = recipe.Replace(c, '_');
-                strLastScanFile = Path.Combine(folder, "SCAN_" + (recipe.Length > 0 ? recipe + "_" : "") + DateTime.Now.ToString("HHmmss") + ".bmp");
-                imgView.SaveBmp(strLastScanFile);
-            }
-            catch (Exception ex)
-            {
-                strLastScanFile = "";
-                strLinkError = CLanguage.Text("The image could not be saved.") + " " + ex.Message;
-            }
+            // Not saved here: a scan image is written only when SAVE BMP is
+            // pressed. This is the name SAVE BMP offers for it - the day's scan
+            // folder, the recipe and the time the scan came in.
+            string recipe = "";
+            try { recipe = CRecipeCtl.CurMaterialRcp.Material_NAME ?? ""; } catch (Exception) { }
+            foreach (char c in Path.GetInvalidFileNameChars()) recipe = recipe.Replace(c, '_');
+            strLastScanFile = Path.Combine(ImageFolder(), "Scan", DateTime.Now.ToString("yyyyMMdd"),
+                                           "SCAN_" + (recipe.Length > 0 ? recipe + "_" : "") + DateTime.Now.ToString("HHmmss") + ".bmp");
 
             if (bScanSeqDone) ReportScan();
             else strScanResult = CLanguage.Format("Scan: {0:N0} lines received", nScanReceivedLines);
@@ -500,18 +507,22 @@ namespace MMI
             strScanResult = CLanguage.Format("Scan: lines {0:N0} / expected {1:N0}, triggers {2}",
                                              nScanReceivedLines, nScanLines, nScanTriggers < 0 ? "-" : nScanTriggers.ToString("N0"))
                           + (bScanWarn ? "  " + CLanguage.Text("MISMATCH") : "  OK");
+
+            // Most wanted first: the status block is a fixed height and the
+            // end of a long note is cut off. The rotation and where the image
+            // went come straight after the verdict; the grabber's event counts,
+            // the longest and also in the log, go last.
+            strScanResult += RotationNote();
+
+            // The image is on the screen only; SAVE BMP keeps it, and this line
+            // then says where it went (see ScanImageSaved).
+            if (strLastScanFile.Length > 0)
+            {
+                strScanResult += "\n" + CLanguage.Text(ScanNotSavedText);
+            }
             if (nScanCutLines > 0)
                 strScanResult += "\n" + CLanguage.Format("Lead-in: {0:N0} lines cut, image {1:N0} lines", nScanCutLines, nScanReceivedLines - nScanCutLines);
             strScanResult += ScanCounterNote();
-            strScanResult += RotationNote();
-
-            // Where it went. ScanFrameArrived computed this path, saved to it
-            // and dropped it, so the one thing the operator wants at the end of
-            // a scan - the image - had to be found by hand in the day's folder.
-            if (strLastScanFile.Length > 0)
-            {
-                strScanResult += "\n" + CLanguage.Format("Saved: {0}", strLastScanFile);
-            }
 
             bScanSeqDone = false;
             bScanGotFrame = false;
