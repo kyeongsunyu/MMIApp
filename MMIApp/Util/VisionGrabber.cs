@@ -517,7 +517,8 @@ namespace MMI
 
                 byte[] t = frame ?? new byte[0];
                 frame = latestFrame;
-                latestFrame = t;
+                // a scan's 300 MB is no use to a GRAB, nor the other way round
+                latestFrame = t.Length == frame.Length ? t : new byte[0];
                 raw = latestRaw;
                 latestRaw = null;
                 bFrameReady = false;

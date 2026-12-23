@@ -329,12 +329,14 @@ namespace MMI
             if (grabber == null) return;
 
             int w, h;
+            int nWas = frame.Length;
             if (!grabber.TakeFrame(ref frame, ref raw, out w, out h)) return;
 
             bWaitingFirstFrame = false;
             strImageSource = CLanguage.Text("camera");
             imgView.Live = grabber.IsGrabbing;
             imgView.SetImage(frame, w, h);
+            if (nWas != frame.Length) FreeLargeImage(nWas);
             // paint now: WM_PAINT is the lowest priority message and would
             // keep being put off while frames arrive
             imgView.Update();
@@ -345,6 +347,14 @@ namespace MMI
                 nTickLastAnalysis = nNow;
                 Analyse();
             }
+        }
+
+        // A scan image that was let go of is handed back to Windows at once:
+        // up to 900 MB with its original values, and the collector does not
+        // see that the rest of the PC is short of it.
+        private static void FreeLargeImage(int nPixels)
+        {
+            if (nPixels > 64 * 1024 * 1024) GC.Collect();
         }
 
         private void AcquisitionEnded()
@@ -552,9 +562,11 @@ namespace MMI
         {
             if (grabber != null && grabber.IsGrabbing) Freeze();
 
+            int nWas = frame.Length;
             imgView.Clear();
             frame = new byte[0];
             raw = null;
+            FreeLargeImage(nWas);
             strLastScanFile = "";
             strImageSource = "";
             lblPixel.Text = "";
@@ -594,11 +606,13 @@ namespace MMI
                     {
                         data = VisionAnalysis.LoadGrey(dlg.FileName, out w, out h);
                     }
+                    int nWas = frame.Length;
                     frame = data;
                     raw = loaded;
                     strLastScanFile = "";
                     imgView.Live = false;
                     imgView.SetImage(frame, w, h);
+                    FreeLargeImage(nWas);
                     imgView.FitToWindow();
                     strImageSource = Path.GetFileName(dlg.FileName);
                     Analyse();

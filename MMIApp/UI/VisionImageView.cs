@@ -2,6 +2,8 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace MMI
@@ -12,11 +14,16 @@ namespace MMI
     // the cursor, dragging pans, a double click fits again. PixelChanged
     // reports the image position under the cursor and its grey level, or -1
     // when the cursor is off the image.
+    //
+    // The view is reduced here, into a bitmap the size of the control. GDI+
+    // was given the whole image before: a second copy of it, and for every
+    // paint a 32 bit one of the visible part - 1.2 GB for a fitted scan - and
+    // the paint died of OutOfMemoryException once the PC had no more to give.
     public class VisionImageView : Control
     {
         private const float MaxZoom = 32f;
 
-        private Bitmap bitmap;
+        private Bitmap screen;            // what is painted, the control's size
         private byte[] pixels = new byte[0];
         private int nWidth, nHeight;
 
@@ -40,11 +47,11 @@ namespace MMI
 
         public int ImageWidth { get { return nWidth; } }
         public int ImageHeight { get { return nHeight; } }
-        public bool HasImage { get { return bitmap != null; } }
+        public bool HasImage { get { return nWidth > 0; } }
         public float Zoom { get { return fZoom; } }
 
-        // Live frames are drawn with plain bilinear reduction (fast); a still
-        // image with the prefiltered one, which does not shimmer on fine
+        // A live frame is reduced from four lines a screen row at most (fast);
+        // a still image from every pixel, which does not shimmer on fine
         // structure such as an MTF target.
         public bool Live { get; set; }
 
@@ -57,27 +64,7 @@ namespace MMI
         {
             if (data == null || w <= 0 || h <= 0 || data.Length < w * h) return;
 
-            bool bResized = bitmap == null || w != nWidth || h != nHeight;
-            if (bResized)
-            {
-                if (bitmap != null) bitmap.Dispose();
-                bitmap = new Bitmap(w, h, PixelFormat.Format8bppIndexed);
-                ColorPalette pal = bitmap.Palette;
-                for (int i = 0; i < 256; i++) pal.Entries[i] = Color.FromArgb(i, i, i);
-                bitmap.Palette = pal;
-            }
-
-            BitmapData bd = bitmap.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format8bppIndexed);
-            try
-            {
-                for (int y = 0; y < h; y++)
-                    System.Runtime.InteropServices.Marshal.Copy(data, y * w, bd.Scan0 + y * bd.Stride, w);
-            }
-            finally
-            {
-                bitmap.UnlockBits(bd);
-            }
-
+            bool bResized = w != nWidth || h != nHeight;
             pixels = data;
             nWidth = w;
             nHeight = h;
@@ -88,8 +75,6 @@ namespace MMI
 
         public void Clear()
         {
-            if (bitmap != null) bitmap.Dispose();
-            bitmap = null;
             pixels = new byte[0];
             nWidth = nHeight = 0;
             Invalidate();
@@ -98,10 +83,32 @@ namespace MMI
         // The frame as an 8 bit BMP.
         public void SaveBmp(string path)
         {
-            if (bitmap == null) return;
-            bitmap.Save(path, ImageFormat.Bmp);
-        }
+            if (!HasImage) return;
+            int nStride = (nWidth + 3) / 4 * 4;
+            const int nHeader = 14 + 40 + 256 * 4;
+            long nSize = nHeader + (long)nStride * nHeight;
+            if (nSize > uint.MaxValue) throw new IOException("The image is too large for a BMP file (4 GB).");
 
+            using (FileStream fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+            using (BinaryWriter bw = new BinaryWriter(fs))
+            {
+                bw.Write((byte)'B'); bw.Write((byte)'M');
+                bw.Write((uint)nSize); bw.Write(0); bw.Write(nHeader);
+                bw.Write(40); bw.Write(nWidth); bw.Write(nHeight);
+                bw.Write((short)1); bw.Write((short)8);
+                bw.Write(0); bw.Write((uint)(nSize - nHeader));
+                bw.Write(3780); bw.Write(3780);         // 96 dpi
+                bw.Write(256); bw.Write(256);
+                for (int i = 0; i < 256; i++) bw.Write(i * 0x010101);
+
+                byte[] pad = new byte[nStride - nWidth];
+                for (int y = nHeight - 1; y >= 0; y--)  // bottom line first
+                {
+                    bw.Write(pixels, y * nWidth, nWidth);
+                    bw.Write(pad);
+                }
+            }
+        }
         public void FitToWindow()
         {
             bFit = true;
@@ -122,42 +129,124 @@ namespace MMI
             Graphics g = e.Graphics;
             g.Clear(BackColor);
 
-            if (bitmap == null)
+            if (!HasImage)
             {
                 TextRenderer.DrawText(g, CLanguage.Text("No image"), Font, ClientRectangle, ForeColor,
                                       TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
 
-            // Only the visible part of the image is drawn: at a high zoom on a
-            // long line scan frame that is a small fraction of it.
-            RectangleF view = new RectangleF((-ptOrigin.X) / fZoom, (-ptOrigin.Y) / fZoom, ClientSize.Width / fZoom, ClientSize.Height / fZoom);
-            RectangleF src = RectangleF.Intersect(view, new RectangleF(0, 0, nWidth, nHeight));
-            if (src.Width <= 0 || src.Height <= 0) return;
-
-            if (fZoom >= 1f)
+            int w = ClientSize.Width, h = ClientSize.Height;
+            if (w <= 0 || h <= 0) return;
+            if (screen == null || screen.Width != w || screen.Height != h)
             {
-                // whole pixels, so each one is a clean square
-                src = RectangleF.FromLTRB((float)Math.Floor(src.Left), (float)Math.Floor(src.Top),
-                                          (float)Math.Min(nWidth, Math.Ceiling(src.Right)), (float)Math.Min(nHeight, Math.Ceiling(src.Bottom)));
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.PixelOffsetMode = PixelOffsetMode.Half;
+                if (screen != null) screen.Dispose();
+                screen = null;
+                screen = new Bitmap(w, h, PixelFormat.Format32bppRgb);
             }
-            else
-            {
-                g.InterpolationMode = Live ? InterpolationMode.Bilinear : InterpolationMode.HighQualityBilinear;
-                g.PixelOffsetMode = PixelOffsetMode.HighSpeed;
-            }
+            Render(screen);
+            g.DrawImageUnscaled(screen, 0, 0);
+        }
 
-            RectangleF dst = new RectangleF(ptOrigin.X + src.X * fZoom, ptOrigin.Y + src.Y * fZoom, src.Width * fZoom, src.Height * fZoom);
-            using (ImageAttributes ia = new ImageAttributes())
+        // Where the screen pixels first..last of one axis take their value
+        // from: image pixels from[i] to to[i]-1, the outer two only in part
+        // (weights in 1/4096). Above 1:1 each takes the one pixel it lies on,
+        // so an image pixel is a clean square.
+        private const int One = 4096;
+
+        private void Spans(int nScreen, float fOrigin, int nImage, out int first, out int last,
+                           out int[] from, out int[] to, out int[] wFirst, out int[] wLast)
+        {
+            from = new int[nScreen]; to = new int[nScreen];
+            wFirst = new int[nScreen]; wLast = new int[nScreen];
+            first = nScreen; last = -1;
+            for (int i = 0; i < nScreen; i++)
             {
-                ia.SetWrapMode(WrapMode.TileFlipXY);   // no grey seam at the edges
-                g.DrawImage(bitmap, new[] { dst.Location, new PointF(dst.Right, dst.Top), new PointF(dst.Left, dst.Bottom) },
-                            src, GraphicsUnit.Pixel, ia);
+                double a = ((double)i - fOrigin) / fZoom, b = ((double)i + 1 - fOrigin) / fZoom;
+                if (fZoom >= 1f)
+                {
+                    a = Math.Floor((a + b) / 2);
+                    b = a + 1;
+                }
+                a = Math.Max(a, 0);
+                b = Math.Min(b, nImage);
+                if (b - a < 1e-6) continue;
+
+                int n0 = (int)Math.Floor(a), n1 = (int)Math.Ceiling(b);
+                from[i] = n0;
+                to[i] = n1;
+                wFirst[i] = Math.Max(1, (int)Math.Round((Math.Min(b, n0 + 1) - a) * One));
+                wLast[i] = n1 - n0 == 1 ? wFirst[i] : Math.Max(1, (int)Math.Round((b - (n1 - 1)) * One));
+                if (first > i) first = i;
+                last = i;
             }
         }
 
+        // Each screen pixel is the mean of the image under it.
+        private unsafe void Render(Bitmap target)
+        {
+            int w = target.Width, h = target.Height;
+            int x0, x1, y0, y1;
+            int[] xFrom, xTo, xwFirst, xwLast, yFrom, yTo, ywFirst, ywLast;
+            Spans(w, ptOrigin.X, nWidth, out x0, out x1, out xFrom, out xTo, out xwFirst, out xwLast);
+            Spans(h, ptOrigin.Y, nHeight, out y0, out y1, out yFrom, out yTo, out ywFirst, out ywLast);
+
+            int nBack = BackColor.ToArgb();
+            byte[] px = pixels;
+            int nImageWidth = nWidth;
+            bool bLive = Live;
+            int nLeft = x1 >= x0 ? xFrom[x0] : 0, nRight = x1 >= x0 ? xTo[x1] : 0;
+
+            BitmapData bd = target.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+            try
+            {
+                IntPtr pScan0 = bd.Scan0;
+                int nStride = bd.Stride;
+                Parallel.For(0, h, () => new int[nRight - nLeft], (y, state, sum) =>
+                {
+                    int* pDst = (int*)((byte*)pScan0 + (long)y * nStride);
+                    if (y < y0 || y > y1 || x1 < x0)
+                    {
+                        for (int x = 0; x < w; x++) pDst[x] = nBack;
+                        return sum;
+                    }
+
+                    // the image lines of this row added up, then along the row
+                    Array.Clear(sum, 0, sum.Length);
+                    long nRowWeight = 0;
+                    int nStep = bLive ? Math.Max(1, (yTo[y] - yFrom[y]) / 4) : 1;
+                    fixed (byte* pSrc0 = px)
+                    fixed (int* pSum = sum)
+                    {
+                        for (int sy = yFrom[y]; sy < yTo[y]; sy += nStep)
+                        {
+                            int wy = sy == yFrom[y] ? ywFirst[y] : sy == yTo[y] - 1 ? ywLast[y] : One;
+                            nRowWeight += wy;
+                            byte* pSrc = pSrc0 + (long)sy * nImageWidth + nLeft;
+                            for (int i = 0; i < sum.Length; i++) pSum[i] += pSrc[i] * wy;
+                        }
+
+                        for (int x = 0; x < w; x++)
+                        {
+                            if (x < x0 || x > x1) { pDst[x] = nBack; continue; }
+                            int a = xFrom[x] - nLeft, b = xTo[x] - nLeft;
+                            long s = (long)pSum[a] * xwFirst[x], nWeight = xwFirst[x];
+                            for (int i = a + 1; i < b - 1; i++) s += (long)pSum[i] * One;
+                            if (b - a > 1)
+                            {
+                                s += (long)pSum[b - 1] * xwLast[x];
+                                nWeight += xwLast[x] + (long)One * (b - a - 2);
+                            }
+                            nWeight *= nRowWeight;
+                            int v = (int)((s + nWeight / 2) / nWeight);
+                            pDst[x] = unchecked((int)0xFF000000) | v * 0x010101;
+                        }
+                    }
+                    return sum;
+                }, sum => { });
+            }
+            finally { target.UnlockBits(bd); }
+        }
         protected override void OnMouseEnter(EventArgs e)
         {
             base.OnMouseEnter(e);
@@ -167,7 +256,7 @@ namespace MMI
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            if (bitmap == null) return;
+            if (!HasImage) return;
 
             float fFit = Math.Min((float)ClientSize.Width / nWidth, (float)ClientSize.Height / nHeight);
             float fNew = fZoom * (e.Delta > 0 ? 1.25f : 0.8f);
@@ -186,7 +275,7 @@ namespace MMI
         {
             base.OnMouseDown(e);
             Focus();
-            if (e.Button == MouseButtons.Left && bitmap != null)
+            if (e.Button == MouseButtons.Left && HasImage)
             {
                 bDragging = true;
                 ptDragStart = e.Location;
@@ -230,7 +319,7 @@ namespace MMI
         {
             if (PixelChanged == null) return;
             int x = -1, y = -1, v = -1;
-            if (bitmap != null)
+            if (HasImage)
             {
                 int ix = (int)Math.Floor((p.X - ptOrigin.X) / fZoom);
                 int iy = (int)Math.Floor((p.Y - ptOrigin.Y) / fZoom);
@@ -244,10 +333,10 @@ namespace MMI
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && bitmap != null)
+            if (disposing && screen != null)
             {
-                bitmap.Dispose();
-                bitmap = null;
+                screen.Dispose();
+                screen = null;
             }
             base.Dispose(disposing);
         }
