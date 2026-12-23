@@ -481,7 +481,7 @@ Profile (centre line)|프로파일 (중앙 라인)
 # S4|
 # S5|
 # S6|
-SAVE BMP|BMP 저장
+SAVE IMAGE|이미지 저장
 SCAN LINK|스캔 연동
 SNAP|한 장 획득
 Status|상태
@@ -689,7 +689,8 @@ Grabber events: {0}|Grabber 이벤트: {0}
 no grabber event counted|grabber 이벤트 없음
 Rotation: not measured (no straight edges)|회전각: 측정 불가 (곧은 모서리 없음)
 Rotation: sensor vs motion {0:+0.00;-0.00}° (±{1:0.00}°), target vs motion {2:+0.00;-0.00}°|회전각: 센서-이동 방향 {0:+0.00;-0.00}° (±{1:0.00}°), 타겟-이동 방향 {2:+0.00;-0.00}°
-Not saved. SAVE BMP saves the image.|저장 안 됨. SAVE BMP를 누르면 저장합니다.
+Not saved. SAVE IMAGE saves the image.|저장 안 됨. '이미지 저장'을 누르면 저장합니다.
 Saved: {0}|저장됨: {0}
 Focus: not measured (too few sharp edges)|초점: 측정 불가 (선명한 모서리 부족)
 Focus: best X {0} ({1}→{2}), width L/C/R {3:0}/{4:0}/{5:0} px|초점: 최적 X {0} (시작→끝 {1}→{2}), 폭 좌/중/우 {3:0}/{4:0}/{5:0} px
+{0} exists. Replace it?|{0} 파일이 이미 있습니다. 바꿀까요?

@@ -202,7 +202,7 @@
             this.btnSaveImage.Location = new System.Drawing.Point(278, 160);
             this.btnSaveImage.Size = new System.Drawing.Size(120, 52);
             this.btnSaveImage.Font = new System.Drawing.Font("Malgun Gothic", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(129)));
-            this.btnSaveImage.Text = "SAVE BMP";
+            this.btnSaveImage.Text = "SAVE IMAGE";
             this.btnSaveImage.Name = "btnSaveImage";
             this.btnSaveImage.Click += new System.EventHandler(this.btnSaveImage_Click);
             // 

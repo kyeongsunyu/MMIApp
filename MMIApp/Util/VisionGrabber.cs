@@ -51,6 +51,10 @@ namespace MMI
         private byte[] latestFrame = new byte[0];
         private int nLatestWidth, nLatestHeight;
         private bool bFrameReady;
+        // The latest frame as the camera sent it, kept only for a scan or a
+        // SNAP of more than 8 bit; null otherwise. spareRaw is the one the
+        // screen is done with: a scan's is 600 MB, so it is used again.
+        private VisionRaw latestRaw, spareRaw;
         private int nFramePending;
         private int nFirstFrame;
         private int nTickLastShown;
@@ -297,7 +301,7 @@ namespace MMI
                 lock (frameLock) strLastFormat = string.Format("{0}x{1} {2}", nWidth, nHeight, strFormat);
 
                 string strReason;
-                bool bOk = StoreFrame(info.BasePtr, nWidth, nHeight, nPitch, nBpp, strFormat, nFilled, out strReason);
+                bool bOk = StoreFrame(info.BasePtr, nWidth, nHeight, nPitch, nBpp, strFormat, nFilled, bSnap, out strReason);
                 if (!bOk)
                 {
                     // Packed and colour formats: let the eGrabber converter
@@ -355,8 +359,10 @@ namespace MMI
         // One delivered buffer into the latest frame as 8 bit packed grey.
         // 9..16 bit mono (LSB aligned 16 bit words) is shifted down to 8 bit.
         // A buffer that came up short is shown with the missing lines blank.
+        // With bKeepRaw those words are kept as well, for SAVE IMAGE as TIFF;
+        // without the memory for it the frame is still shown.
         private unsafe bool StoreFrame(IntPtr pBase, long nWidth, long nHeight, long nPitch, int nBpp,
-                                       string strFormat, long nAvailable, out string strReason)
+                                       string strFormat, long nAvailable, bool bKeepRaw, out string strReason)
         {
             strReason = "";
             if (pBase == IntPtr.Zero || nWidth <= 0 || nHeight <= 0)
@@ -423,11 +429,44 @@ namespace MMI
                     }
                 }
 
+                latestRaw = null;
+                if (bKeepRaw && nBytesPerPixel == 2)
+                {
+                    try { latestRaw = CopyRaw(pBase, w, h, nPitch, nCopy, SignificantBits(strFormat, bpp)); }
+                    catch (OutOfMemoryException) { strReason = "not enough memory to keep the original values, TIFF will be 8 bit"; }
+                }
+                spareRaw = null;
+
                 nLatestWidth = w;
                 nLatestHeight = h;
                 bFrameReady = true;
             }
             return true;
+        }
+
+        private unsafe VisionRaw CopyRaw(IntPtr pBase, int w, int h, long nPitch, long nLines, int nBits)
+        {
+            VisionRaw r = spareRaw;
+            spareRaw = null;
+            if (r == null || r.Pixels.Length != w * h) r = new VisionRaw { Pixels = new ushort[w * h] };
+            r.Width = w;
+            r.Height = h;
+            r.Bits = nBits;
+
+            fixed (ushort* pDst = r.Pixels)
+            {
+                for (long y = 0; y < nLines; y++)
+                    Buffer.MemoryCopy((byte*)pBase + y * nPitch, pDst + y * w, w * 2L, w * 2L);
+            }
+            Array.Clear(r.Pixels, (int)(nLines * w), (int)((h - nLines) * w));
+            return r;
+        }
+
+        // The screen no longer needs this image's values; the next scan takes
+        // the array over instead of a second one being allocated.
+        public void ReturnRaw(VisionRaw raw)
+        {
+            lock (frameLock) spareRaw = raw;
         }
 
         private unsafe bool StoreConverted(ScopedBuffer buffer, out string strReason)
@@ -449,6 +488,7 @@ namespace MMI
                             for (int y = 0; y < h; y++)
                                 Buffer.MemoryCopy(pSrc0 + (long)y * nPitch, pDst0 + (long)y * w, w, w);
                         }
+                        latestRaw = spareRaw = null;
                         nLatestWidth = w;
                         nLatestHeight = h;
                         bFrameReady = true;
@@ -464,8 +504,9 @@ namespace MMI
         }
 
         // The screen takes the latest frame. The arrays are swapped, not
-        // copied: the caller's previous array comes back for reuse.
-        public bool TakeFrame(ref byte[] frame, out int nWidth, out int nHeight)
+        // copied: the caller's previous array comes back for reuse. raw is the
+        // frame's original values, or null when there are none.
+        public bool TakeFrame(ref byte[] frame, ref VisionRaw raw, out int nWidth, out int nHeight)
         {
             Interlocked.Exchange(ref nFramePending, 0);
             lock (frameLock)
@@ -477,6 +518,8 @@ namespace MMI
                 byte[] t = frame ?? new byte[0];
                 frame = latestFrame;
                 latestFrame = t;
+                raw = latestRaw;
+                latestRaw = null;
                 bFrameReady = false;
                 return true;
             }

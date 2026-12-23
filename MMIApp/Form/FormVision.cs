@@ -19,7 +19,8 @@ namespace MMI
     //   MTF                    six sections of the centre line; touching the
     //                          values copies them
     //   NEW                    clears the image, the profile and the MTF
-    //   LOAD / SAVE BMP        8 bit grey
+    //   LOAD / SAVE IMAGE      BMP (8 bit grey) or TIFF, which keeps the 10 / 12
+    //                          bit values of a scan or a SNAP
     //   Buffers                the grabber's buffer ring
     //   SCAN LINK / A / B      the camera takes the lines of a TRIGGER scan,
     //                          trigger wired through the grabber (A) or
@@ -54,6 +55,9 @@ namespace MMI
         private string strLiveError = "";
         private string strOpenError = "";
         private byte[] frame = new byte[0];
+        // The original values of the image on the screen, for a TIFF; null
+        // when it only exists in 8 bit (Mono8, a GRAB, a BMP).
+        private VisionRaw raw;
         private int nTickLastAnalysis;
         private int nTickStart;
         private bool bWaitingFirstFrame;
@@ -325,7 +329,7 @@ namespace MMI
             if (grabber == null) return;
 
             int w, h;
-            if (!grabber.TakeFrame(ref frame, out w, out h)) return;
+            if (!grabber.TakeFrame(ref frame, ref raw, out w, out h)) return;
 
             bWaitingFirstFrame = false;
             strImageSource = CLanguage.Text("camera");
@@ -369,11 +373,20 @@ namespace MMI
             ShowStatus();
         }
 
+        // Before an acquisition: the values of the image on the screen are
+        // given up, so that two scans' worth are never held at once.
+        private void DropRaw()
+        {
+            if (raw != null && grabber != null) grabber.ReturnRaw(raw);
+            raw = null;
+        }
+
         private void StartAcquisition(int nFrames)
         {
             if (grabber == null || grabber.IsGrabbing) return;
             // the scan image on the screen is about to be replaced
             strLastScanFile = "";
+            DropRaw();
             // a GRAB or SNAP of its own takes frames, not a scan's worth of lines
             grabber.RestoreBuffer();
 
@@ -541,6 +554,7 @@ namespace MMI
 
             imgView.Clear();
             frame = new byte[0];
+            raw = null;
             strLastScanFile = "";
             strImageSource = "";
             lblPixel.Text = "";
@@ -561,15 +575,27 @@ namespace MMI
 
             using (OpenFileDialog dlg = new OpenFileDialog())
             {
-                dlg.Filter = "Bitmap (*.bmp)|*.bmp|" + CLanguage.Text("All images") + "|*.bmp;*.png;*.tif;*.tiff;*.jpg|*.*|*.*";
+                dlg.Filter = CLanguage.Text("All images") + "|*.bmp;*.png;*.tif;*.tiff;*.jpg|Bitmap (*.bmp)|*.bmp|TIFF (*.tif)|*.tif;*.tiff|*.*|*.*";
                 dlg.InitialDirectory = ImageFolder();
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
                 try
                 {
                     int w, h;
-                    byte[] data = VisionAnalysis.LoadGrey(dlg.FileName, out w, out h);
+                    VisionRaw loaded = IsTiff(dlg.FileName) ? VisionTiff.Load16(dlg.FileName) : null;
+                    byte[] data;
+                    if (loaded != null)
+                    {
+                        w = loaded.Width;
+                        h = loaded.Height;
+                        data = loaded.ToGrey();
+                    }
+                    else
+                    {
+                        data = VisionAnalysis.LoadGrey(dlg.FileName, out w, out h);
+                    }
                     frame = data;
+                    raw = loaded;
                     strLastScanFile = "";
                     imgView.Live = false;
                     imgView.SetImage(frame, w, h);
@@ -587,6 +613,14 @@ namespace MMI
             ShowStatus();
         }
 
+        private static bool IsTiff(string path)
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            return ext == ".tif" || ext == ".tiff";
+        }
+
+        // BMP holds 8 bit only. TIFF holds the camera's own values when they
+        // were kept, and is offered first then.
         private void btnSaveImage_Click(object sender, EventArgs e)
         {
             if (!imgView.HasImage) return;
@@ -597,27 +631,45 @@ namespace MMI
             bool bScan = strLastScanFile.Length > 0;
             using (SaveFileDialog dlg = new SaveFileDialog())
             {
-                dlg.Filter = "Bitmap (*.bmp)|*.bmp";
+                bool bRaw = raw != null && raw.Width == imgView.ImageWidth && raw.Height == imgView.ImageHeight;
+                string ext = bRaw ? ".tif" : ".bmp";
+                dlg.Filter = string.Format("Bitmap 8 bit (*.bmp)|*.bmp|TIFF {0} bit (*.tif)|*.tif", bRaw ? raw.Bits : 8);
+                dlg.FilterIndex = bRaw ? 2 : 1;
+                dlg.DefaultExt = ext.Substring(1);
                 if (bScan)
                 {
                     string dir = Path.GetDirectoryName(strLastScanFile);
                     try { Directory.CreateDirectory(dir); } catch (Exception) { }
                     dlg.InitialDirectory = dir;
-                    dlg.FileName = Path.GetFileName(strLastScanFile);
+                    dlg.FileName = Path.GetFileNameWithoutExtension(strLastScanFile) + ext;
                 }
                 else
                 {
                     dlg.InitialDirectory = ImageFolder();
-                    dlg.FileName = "VISION_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".bmp";
+                    dlg.FileName = "VISION_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ext;
                 }
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+                // The type was changed in the dialog but the name kept the
+                // first type's extension: the type is what was asked for.
+                string path = dlg.FileName;
+                string extType = dlg.FilterIndex == 2 ? ".tif" : ".bmp";
+                if (extType != ext && string.Equals(Path.GetExtension(path), ext, StringComparison.OrdinalIgnoreCase))
+                {
+                    path = Path.ChangeExtension(path, extType);
+                    if (File.Exists(path) &&
+                        MessageBox.Show(CLanguage.Format("{0} exists. Replace it?", path), Text,
+                                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                }
 
                 try
                 {
                     Cursor = Cursors.WaitCursor;
-                    imgView.SaveBmp(dlg.FileName);
+                    if (!IsTiff(path)) imgView.SaveBmp(path);
+                    else if (bRaw) VisionTiff.Save16(path, raw);
+                    else VisionTiff.Save8(path, imgView.Pixels, imgView.ImageWidth, imgView.ImageHeight);
                     Cursor = Cursors.Default;
-                    if (bScan) ScanImageSaved(dlg.FileName);
+                    if (bScan) ScanImageSaved(path);
                 }
                 catch (Exception ex)
                 {

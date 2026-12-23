@@ -481,7 +481,7 @@ S3|S3
 S4|S4
 S5|S5
 S6|S6
-SAVE BMP|SAVE BMP
+SAVE IMAGE|SAVE IMAGE
 SCAN LINK|SCAN LINK
 SNAP|SNAP
 Status|Status
@@ -689,7 +689,8 @@ Grabber events: {0}|Grabber events: {0}
 no grabber event counted|no grabber event counted
 Rotation: not measured (no straight edges)|Rotation: not measured (no straight edges)
 Rotation: sensor vs motion {0:+0.00;-0.00}° (±{1:0.00}°), target vs motion {2:+0.00;-0.00}°|Rotation: sensor vs motion {0:+0.00;-0.00}° (±{1:0.00}°), target vs motion {2:+0.00;-0.00}°
-Not saved. SAVE BMP saves the image.|Not saved. SAVE BMP saves the image.
+Not saved. SAVE IMAGE saves the image.|Not saved. SAVE IMAGE saves the image.
 Saved: {0}|Saved: {0}
 Focus: not measured (too few sharp edges)|Focus: not measured (too few sharp edges)
 Focus: best X {0} ({1}→{2}), width L/C/R {3:0}/{4:0}/{5:0} px|Focus: best X {0} ({1}→{2}), width L/C/R {3:0}/{4:0}/{5:0} px
+{0} exists. Replace it?|{0} exists. Replace it?

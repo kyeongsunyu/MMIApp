@@ -246,6 +246,7 @@
     <Compile Include="Util\VisionGrabber.cs" />
     <Compile Include="Util\VisionRotation.cs" />
     <Compile Include="Util\VisionFocus.cs" />
+    <Compile Include="Util\VisionTiff.cs" />
     <Compile Include="Util\NVMem.cs" />
     <Compile Include="Util\RS232\RS232.cs" />
     <Compile Include="Util\TCP\TcpBase.cs" />

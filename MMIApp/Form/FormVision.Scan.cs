@@ -24,7 +24,7 @@ namespace MMI
     //                   start position, waits for that ready (WAIT VISION) and
     //                   only then arms the trigger, so no line is lost.
     //   the scan        every trigger pulse is one line; the full buffer is
-    //                   the image. It is shown and analysed; SAVE BMP saves it.
+    //                   the image. It is shown and analysed; SAVE IMAGE saves it.
     //   DONE / ABORTED  ScanFinished compares SEQ's trigger count, the lines
     //                   expected and the lines received.
     //
@@ -159,12 +159,12 @@ namespace MMI
         private int nScanFinishTick;
         private string strScanResult = "";
         private bool bScanWarn;
-        // The name SAVE BMP offers for the scan image on the screen; empty once
+        // The name SAVE IMAGE offers for the scan image on the screen; empty once
         // another image replaces it.
         private string strLastScanFile = "";
-        private const string ScanNotSavedText = "Not saved. SAVE BMP saves the image.";
+        private const string ScanNotSavedText = "Not saved. SAVE IMAGE saves the image.";
 
-        // SAVE BMP wrote the scan image: the status line says where.
+        // SAVE IMAGE wrote the scan image: the status line says where.
         private void ScanImageSaved(string path)
         {
             string note = CLanguage.Text(ScanNotSavedText);
@@ -320,6 +320,7 @@ namespace MMI
         {
             strError = "";
             strLastScanFile = "";
+            DropRaw();
             nScanSkipLines = (nSkipLines > 0 && nSkipLines < nLines) ? nSkipLines : 0;
             if (!ScanLinkOn) return true;
 
@@ -521,14 +522,15 @@ namespace MMI
                 int w = imgView.ImageWidth, h = imgView.ImageHeight;
                 byte[] px = imgView.Pixels;
                 Buffer.BlockCopy(px, nScanSkipLines * w, px, 0, (h - nScanSkipLines) * w);
+                if (raw != null && raw.Width == w && raw.Height == h) raw.CutTop(nScanSkipLines);
                 imgView.SetImage(px, w, h - nScanSkipLines);
                 imgView.Invalidate();
                 Analyse();
                 nScanCutLines = nScanSkipLines;
             }
 
-            // Not saved here: a scan image is written only when SAVE BMP is
-            // pressed. This is the name SAVE BMP offers for it - the day's scan
+            // Not saved here: a scan image is written only when SAVE IMAGE is
+            // pressed. This is the name SAVE IMAGE offers for it - the day's scan
             // folder, the recipe and the time the scan came in.
             string recipe = "";
             try { recipe = CRecipeCtl.CurMaterialRcp.Material_NAME ?? ""; } catch (Exception) { }
@@ -556,7 +558,7 @@ namespace MMI
             strScanResult += RotationNote();
             strScanResult += FocusNote();
 
-            // The image is on the screen only; SAVE BMP keeps it, and this line
+            // The image is on the screen only; SAVE IMAGE keeps it, and this line
             // then says where it went (see ScanImageSaved).
             if (strLastScanFile.Length > 0)
             {
