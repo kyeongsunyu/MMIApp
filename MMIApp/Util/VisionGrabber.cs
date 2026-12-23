@@ -297,7 +297,7 @@ namespace MMI
                 lock (frameLock) strLastFormat = string.Format("{0}x{1} {2}", nWidth, nHeight, strFormat);
 
                 string strReason;
-                bool bOk = StoreFrame(info.BasePtr, nWidth, nHeight, nPitch, nBpp, nFilled, out strReason);
+                bool bOk = StoreFrame(info.BasePtr, nWidth, nHeight, nPitch, nBpp, strFormat, nFilled, out strReason);
                 if (!bOk)
                 {
                     // Packed and colour formats: let the eGrabber converter
@@ -337,11 +337,26 @@ namespace MMI
             }
         }
 
+        // The bits a pixel value uses. The library reports the size of the
+        // container, 16 for Mono10, Mono12 and Mono14 alike, so the depth comes
+        // from the format name. Shifting a 12 bit value down by 16 - 8 left it
+        // at 15 or less: the image came up black.
+        internal static int SignificantBits(string strFormat, int nContainerBits)
+        {
+            if (strFormat != null && strFormat.StartsWith("Mono", StringComparison.OrdinalIgnoreCase))
+            {
+                int n = 0;
+                for (int i = 4; i < strFormat.Length && char.IsDigit(strFormat[i]); i++) n = n * 10 + (strFormat[i] - '0');
+                if (n >= 8 && n <= nContainerBits) return n;
+            }
+            return nContainerBits;
+        }
+
         // One delivered buffer into the latest frame as 8 bit packed grey.
         // 9..16 bit mono (LSB aligned 16 bit words) is shifted down to 8 bit.
         // A buffer that came up short is shown with the missing lines blank.
         private unsafe bool StoreFrame(IntPtr pBase, long nWidth, long nHeight, long nPitch, int nBpp,
-                                       long nAvailable, out string strReason)
+                                       string strFormat, long nAvailable, out string strReason)
         {
             strReason = "";
             if (pBase == IntPtr.Zero || nWidth <= 0 || nHeight <= 0)
@@ -389,12 +404,16 @@ namespace MMI
                     }
                     else
                     {
-                        int nShift = bpp - 8;
+                        int nShift = SignificantBits(strFormat, bpp) - 8;
                         for (long y = 0; y < nCopy; y++)
                         {
                             ushort* pRow = (ushort*)(pSrc0 + y * nPitch);
                             byte* pDst = pDst0 + y * w;
-                            for (int x = 0; x < w; x++) pDst[x] = (byte)(pRow[x] >> nShift);
+                            for (int x = 0; x < w; x++)
+                            {
+                                int v = pRow[x] >> nShift;
+                                pDst[x] = v > 255 ? (byte)255 : (byte)v;
+                            }
                         }
                     }
                     for (long y = nCopy; y < h; y++)
