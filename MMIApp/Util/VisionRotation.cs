@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -39,6 +40,11 @@ namespace MMI
         private const int BandStep = 1200;
         private const int MinEdges = 5;
 
+        // The turned bands, kept for the next scan: 7 MB each, one for every
+        // thread at work. New ones for each band were 100 MB a scan, and up to
+        // 0.9 GB of them lay about before the collector came round.
+        private static readonly ConcurrentBag<byte[]> bands = new ConcurrentBag<byte[]>();
+
         public static Result Measure(byte[] px, int w, int h)
         {
             Result r = new Result();
@@ -61,13 +67,15 @@ namespace MMI
             Parallel.For(0, nColBands, i =>
             {
                 int x0 = i * BandStep;
-                byte[] t = new byte[(long)Band * h];
+                byte[] t;
+                if (!bands.TryTake(out t) || t.Length != Band * h) t = new byte[Band * h];
                 for (int y = 0; y < h; y++)
                 {
                     long src = (long)y * w + x0;
                     for (int j = 0; j < Band; j++) t[(long)j * h + y] = px[src + j];
                 }
                 List<double> s = Slopes(t, h, 0, Band);
+                bands.Add(t);
                 lock (lk) hz.AddRange(s);
             });
 
